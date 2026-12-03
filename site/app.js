@@ -585,6 +585,9 @@ function summaryMatchesHeadline(summary, headline) {
 }
 
 function preferredRelatedHeadline(item, selectionLabel = "") {
+  if (state.language === "id" && !item?.summaryId && !item?.summaryEn && (item?.headline || "").trim() && !isGenericQualitativeHeadline(item.headline)) {
+    return item.headline.trim();
+  }
   if (state.language === "id") {
     return (item?.locationLabel || selectionLabel || item?.eventId || "").trim();
   }
@@ -599,6 +602,9 @@ function preferredRelatedHeadline(item, selectionLabel = "") {
 }
 
 function preferredFeaturedHeadline(item, selectionLabel = "") {
+  if (state.language === "id" && !item?.summaryId && !item?.summaryEn && (item?.headline || "").trim() && !isGenericQualitativeHeadline(item.headline)) {
+    return item.headline.trim();
+  }
   if (state.language === "id") {
     return (item?.locationLabel || selectionLabel || item?.eventId || "").trim();
   }
