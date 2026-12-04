@@ -1,15 +1,1 @@
-[
-  {
-    "geography_period_id": "33.71:2026-01",
-    "admin_level": "regency",
-    "admin_code": "33.71",
-    "province_code": "33",
-    "period_start": "2026-01-01",
-    "period_end": "2026-01-31",
-    "public_state": "has_featured_report_only",
-    "featured_event_id": "jateng-magelang-2026-01-28-main",
-    "supporting_event_count": 0,
-    "review_status_rollup": "reviewed",
-    "reviewed_at": "2026-03-27T19:40:01.825455+00:00"
-  }
-]
+[{"geography_period_id": "33.71:2026-04", "admin_level": "regency", "admin_code": "33.71", "province_code": "33", "period_start": "2026-04-01", "period_end": "2026-04-31", "public_state": "has_featured_report_only", "featured_event_id": "gdelt-20260410091500-T944", "supporting_event_count": 0, "review_status_rollup": "automated", "reviewed_at": "2026-12-03T18:48:02.199276+00:00"}, {"geography_period_id": "33.71:2026-01", "admin_level": "regency", "admin_code": "33.71", "province_code": "33", "period_start": "2026-01-01", "period_end": "2026-01-31", "public_state": "has_featured_report_only", "featured_event_id": "jateng-magelang-2026-01-28-main", "supporting_event_count": 0, "review_status_rollup": "reviewed", "reviewed_at": "2026-03-27T19:40:01.825455+00:00"}, {"geography_period_id": "33.71:2020-01", "admin_level": "regency", "admin_code": "33.71", "province_code": "33", "period_start": "2020-01-01", "period_end": "2020-01-31", "public_state": "has_featured_report_and_more", "featured_event_id": "gdelt-20200117181500-T205", "supporting_event_count": 1, "review_status_rollup": "automated", "reviewed_at": "2026-12-03T18:48:02.199276+00:00"}, {"geography_period_id": "33.71:2016-04", "admin_level": "regency", "admin_code": "33.71", "province_code": "33", "period_start": "2016-04-01", "period_end": "2016-04-31", "public_state": "has_featured_report_only", "featured_event_id": "gdelt-20160415154500-T663", "supporting_event_count": 0, "review_status_rollup": "automated", "reviewed_at": "2026-12-03T18:48:02.199276+00:00"}]
