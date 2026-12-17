@@ -18,6 +18,11 @@ jobs:
         with:
           python-version: "3.13"
 
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
@@ -32,16 +37,17 @@ jobs:
       - name: Validate public site data
         run: python scripts/validate_public_site_data.py
 
+      - name: Audit qualitative report sources
+        run: python scripts/audit_report_sources.py
+
       - name: Validate README links
         run: python scripts/validate_readme_links.py README.md
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: "22"
 
       - name: Run JS unit tests and syntax check
         run: |
-          node --test tests/test_explorer_utils.mjs
+          node --test tests/test_explorer_utils.mjs tests/test_report_integrity.mjs
           node --check site/app.js
+          node --check site/report-integrity.js
+          node --check site/explorer-utils.mjs
 
       

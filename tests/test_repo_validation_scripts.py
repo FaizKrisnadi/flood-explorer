@@ -7,15 +7,17 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from check_repo_hygiene import find_disallowed_paths  # noqa: E402
+from check_repo_hygiene import find_disallowed_paths, find_unpinned_site_html  # noqa: E402
 from validate_readme_links import validate_markdown_links  # noqa: E402
 
 
 class RepoValidationScriptsTest(unittest.TestCase):
-    def test_find_disallowed_paths_flags_cache_and_local_junk(self) -> None:
+    def test_find_disallowed_paths_flags_cache_local_junk_and_legacy_site_html(self) -> None:
         violations = find_disallowed_paths(
             [
                 "README.md",
+                "site/index.html",
+                "site/index-v1.html",
                 "tests/__pycache__/test_sample.pyc",
                 "site/.DS_Store",
                 ".venv/bin/python",
@@ -26,9 +28,27 @@ class RepoValidationScriptsTest(unittest.TestCase):
             [
                 ".venv/bin/python",
                 "site/.DS_Store",
+                "site/index-v1.html",
                 "tests/__pycache__/test_sample.pyc",
             ],
         )
+
+    def test_find_unpinned_site_html_flags_missing_sri_and_accepts_pinned_assets(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            site_dir = root / "site"
+            site_dir.mkdir()
+            (site_dir / "index.html").write_text(
+                (
+                    '<link rel="stylesheet" href="https://unpkg.com/a.css" integrity="sha384-abc" crossorigin="anonymous">'
+                    '<script src="https://cdn.jsdelivr.net/npm/a.js" integrity="sha384-def" crossorigin="anonymous"></script>'
+                    '<script src="https://unpkg.com/unpinned.js"></script>'
+                ),
+                encoding="utf-8",
+            )
+            issues = find_unpinned_site_html(root, ["site/index.html"])
+            self.assertEqual(len(issues), 1)
+            self.assertIn("https://unpkg.com/unpinned.js", issues[0])
 
     def test_validate_markdown_links_accepts_existing_local_links(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

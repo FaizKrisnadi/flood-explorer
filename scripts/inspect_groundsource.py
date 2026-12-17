@@ -11,13 +11,16 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_URL = (
     "https://zenodo.org/api/records/18647054/files/groundsource_2026.parquet/content"
 )
+USER_AGENT = "FloodExplorer-InspectGroundsource/1.0"
+DEFAULT_TIMEOUT_SECONDS = 30
 
 
 class HTTPRangeReader(io.RawIOBase):
-    def __init__(self, url: str):
+    def __init__(self, url: str, timeout: int = DEFAULT_TIMEOUT_SECONDS):
         self.url = url
-        request = Request(url, method="HEAD")
-        with urlopen(request) as response:
+        self.timeout = timeout
+        request = Request(url, method="HEAD", headers={"User-Agent": USER_AGENT})
+        with urlopen(request, timeout=self.timeout) as response:
             self.length = int(response.headers["Content-Length"])
         self.position = 0
 
@@ -46,8 +49,11 @@ class HTTPRangeReader(io.RawIOBase):
             end = self.length - 1
         else:
             end = min(self.position + size, self.length) - 1
-        request = Request(self.url, headers={"Range": f"bytes={self.position}-{end}"})
-        with urlopen(request) as response:
+        request = Request(
+            self.url,
+            headers={"Range": f"bytes={self.position}-{end}", "User-Agent": USER_AGENT},
+        )
+        with urlopen(request, timeout=self.timeout) as response:
             data = response.read()
         self.position += len(data)
         return data

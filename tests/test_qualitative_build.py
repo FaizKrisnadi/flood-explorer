@@ -8,7 +8,8 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[1] / "scripts"))
 
-from build_qualitative_from_reviewed import build_assets  # noqa: E402
+from audit_report_sources import record_errors  # noqa: E402
+from build_qualitative_from_reviewed import build_assets, normalize_date  # noqa: E402
 
 CSV_COLUMNS = [
     "review_status",
@@ -117,15 +118,21 @@ class QualitativeBuildPublicationEligibilityTest(unittest.TestCase):
             self.assertEqual(len(global_events), 1)
             event = global_events[0]
             self.assertEqual(event["event_id"], "ev-real")
-            self.assertEqual(
-                [record["event_id"] for record in event["supporting_records"]],
-                ["ev-placeholder"],
-            )
+            # Placeholder supporting rows are omitted from eligible public event payloads
+            # so recursive fail-closed browser screening keeps the valid featured event.
+            self.assertEqual(event["supporting_records"], [])
+            self.assertEqual(record_errors(event), [])
 
             states = [state for state in global_states if state["admin_code"] == "11.02"]
             self.assertEqual(states[0]["public_state"], "has_featured_report_only")
             self.assertEqual(states[0]["featured_event_id"], "ev-real")
             self.assertEqual(states[0]["supporting_event_count"], 0)
+
+    def test_normalize_date_rejects_non_iso_ten_char_strings(self) -> None:
+        self.assertEqual(normalize_date("2024-01-03"), "2024-01-03")
+        self.assertEqual(normalize_date("2024-01"), "2024-01-01")
+        self.assertEqual(normalize_date("regency-01", "2024-01-03"), "2024-01-03")
+        self.assertEqual(normalize_date("2024-99-99", "2024-01-03"), "2024-01-03")
 
     def test_all_eligible_group_keeps_legacy_counts(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

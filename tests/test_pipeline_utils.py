@@ -27,6 +27,23 @@ class PipelineUtilsTest(unittest.TestCase):
             ],
         )
 
+    def test_extract_insert_tuples_handles_semicolons_in_strings_and_missing_terminator(self) -> None:
+        sql_with_semicolon = """
+        INSERT INTO demo VALUES
+        ('31', 'Jakarta; Pusat'),
+        ('32', 'O''Brien; VALUES (''x'')');
+        INSERT INTO demo VALUES ('33', 'No trailing semicolon')
+        """
+        rows = extract_insert_tuples(sql_with_semicolon)
+        self.assertEqual(
+            rows,
+            [
+                ["31", "Jakarta; Pusat"],
+                ["32", "O'Brien; VALUES ('x')"],
+                ["33", "No trailing semicolon"],
+            ],
+        )
+
     def test_classify_code_returns_hierarchy(self) -> None:
         self.assertEqual(classify_code("31"), ("province", "31", None, None))
         self.assertEqual(classify_code("31.74"), ("regency", "31", "31.74", None))

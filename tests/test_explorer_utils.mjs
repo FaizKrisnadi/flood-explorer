@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calendarMonths, clampMonth, formatFullDate, latestYearRange, legendBreaks, colorIndex, toCsv } from '../site/explorer-utils.mjs';
+import { calendarMonths, clampMonth, formatFullDate, latestYearRange, legendBreaks, colorIndex, timelineFillBounds, toCsv } from '../site/explorer-utils.mjs';
 
 test('calendar preserves months without source shards and crosses year boundaries', () => {
   assert.deepEqual(calendarMonths('2025-11', '2026-02'), ['2025-11', '2025-12', '2026-01', '2026-02']);
@@ -74,4 +74,11 @@ test('empty and invalid date values degrade gracefully', () => {
   assert.equal(formatFullDate('', 'en'), '—');
   assert.equal(formatFullDate(null, 'id'), '—');
   assert.equal(formatFullDate('not-a-date', 'en'), 'not-a-date');
+});
+
+test('timelineFillBounds preserves zero month index without falling back to max', () => {
+  assert.deepEqual(timelineFillBounds('0', '10', '0', '0'), { leftPct: 0, rightPct: 100 });
+  assert.deepEqual(timelineFillBounds('0', '10', '2', '8'), { leftPct: 20, rightPct: 20 });
+  assert.deepEqual(timelineFillBounds('0', '10', '', ''), { leftPct: 0, rightPct: 0 });
+  assert.equal(timelineFillBounds('5', '5', '5', '5'), null);
 });
