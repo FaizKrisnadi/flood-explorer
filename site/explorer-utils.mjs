@@ -57,3 +57,20 @@ if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) { const [year, month, day] = raw.split('-')
   const parsed = new Date(raw); if (Number.isNaN(parsed.getTime())) return raw; return getDateFormatter(locale, false).format(parsed);
 
 }
+
+export function timelineFillBounds(minRaw, maxRaw, fromRaw, toRaw) {
+  const parsedMin = parseFloat(minRaw);
+  const parsedMax = parseFloat(maxRaw);
+  const min = Number.isFinite(parsedMin) ? parsedMin : 0;
+  const max = Number.isFinite(parsedMax) ? parsedMax : 1;
+  const range = max - min;
+  if (range <= 0) return null;
+  const parsedFrom = parseFloat(fromRaw);
+  const parsedTo = parseFloat(toRaw);
+  const fromVal = Number.isFinite(parsedFrom) ? parsedFrom : min;
+  const toVal = Number.isFinite(parsedTo) ? parsedTo : max;
+  return {
+    leftPct: ((fromVal - min) / range) * 100,
+    rightPct: ((max - toVal) / range) * 100,
+  };
+}

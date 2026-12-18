@@ -187,6 +187,120 @@ class PublicSiteDataValidationTest(unittest.TestCase):
                 any("source link is not publishable (placeholder_source_url)" in warning for warning in warnings)
             )
 
+    def test_validate_public_site_data_warns_on_invalid_supporting_record_link(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            site_dir = Path(temp_dir)
+            self._write_fixture(site_dir)
+            self._write_json(
+                site_dir / "regencies" / "aceh__kota_banda_aceh_qualitative_events.json",
+                [
+                    {
+                        "admin_code": "11.71",
+                        "admin_level": "regency",
+                        "event_id": "ev-1",
+                        "source_name": "Fixture Source",
+                        "source_date": "2024-01-01",
+                        "source_url": "https://aceh.antaranews.com/berita/valid-story",
+                        "summary": "Fixture summary",
+                        "supporting_records": [
+                            {
+                                "event_id": "ev-support",
+                                "source_date": "2024-01-01",
+                                "source_url": "https://example.com/placeholder-support",
+                            }
+                        ],
+                    }
+                ],
+            )
+            self._write_json(
+                site_dir / "regencies" / "aceh__kota_banda_aceh_geography_review_states.json",
+                [
+                    {
+                        "admin_code": "11.71",
+                        "admin_level": "regency",
+                        "public_state": "has_featured_report_only",
+                        "featured_event_id": "ev-1",
+                    }
+                ],
+            )
+            errors, warnings = validate_public_site_data_report(site_dir)
+            self.assertEqual(errors, [])
+            self.assertTrue(
+                any("source link is not publishable (placeholder_source_url)" in warning for warning in warnings)
+            )
+
+    def test_validate_public_site_data_handles_missing_and_malformed_regency_index_without_crashing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            site_dir = Path(temp_dir)
+            self._write_fixture(site_dir)
+            (site_dir / "regencies" / "index.json").unlink()
+            errors, warnings = validate_public_site_data_report(site_dir)
+            self.assertIsInstance(warnings, list)
+            self.assertTrue(any("Missing regency qualitative index" in error for error in errors))
+
+            self._write_json(site_dir / "regencies" / "index.json", "malformed-string")
+            errors, warnings = validate_public_site_data_report(site_dir)
+            self.assertIsInstance(warnings, list)
+            self.assertTrue(any("must contain a list of rows or a legacy row map" in error for error in errors))
+
+    def test_validate_public_site_data_handles_missing_trend_and_month_dirs_without_crashing(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            site_dir = Path(temp_dir)
+            self._write_fixture(site_dir)
+            (site_dir / "metrics" / "province" / "trend" / "11.json").unlink()
+            (site_dir / "metrics" / "province" / "trend").rmdir()
+            errors = validate_public_site_data(site_dir)
+            self.assertTrue(any("Missing trend directory for province" in error for error in errors))
+
+            (site_dir / "metrics" / "province" / "month" / "2024-01.json").unlink()
+            (site_dir / "metrics" / "province" / "month").rmdir()
+            errors = validate_public_site_data(site_dir)
+            self.assertTrue(any("Missing month directory for province" in error for error in errors))
+
+    def test_validate_public_site_data_validates_all_records_and_shards_beyond_index_zero(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            site_dir = Path(temp_dir)
+            self._write_fixture(site_dir)
+
+            # Second row in qualitative_events.json has invalid source_date (sem_004-style corruption)
+            self._write_json(
+                site_dir / "qualitative_events.json",
+                [
+                    {
+                        "admin_code": "11.71",
+                        "admin_level": "regency",
+                        "source_name": "Valid",
+                        "source_date": "2024-01-01",
+                        "event_date": "2024-01-01",
+                        "summary": "Valid summary",
+                    },
+                    {
+                        "admin_code": "33.74",
+                        "admin_level": "regency",
+                        "source_name": "Tempo",
+                        "source_date": "regency-01",
+                        "event_date": "2024-01-03",
+                        "summary": "Shifted row",
+                    },
+                ],
+            )
+            # Second trend shard has invalid row schema
+            self._write_json(site_dir / "metrics" / "province" / "trend" / "12.json", [{"code": "12"}])
+            # Second search_index row has invalid keys
+            search_index = json.loads((site_dir / "search_index.json").read_text(encoding="utf-8"))
+            search_index.append({"code": "12", "name": "Bad"})
+            self._write_json(site_dir / "search_index.json", search_index)
+            # Second boundary feature is missing required properties
+            province_geojson = json.loads((site_dir / "boundaries" / "province.geojson").read_text(encoding="utf-8"))
+            province_geojson["features"].append({"type": "Feature", "properties": {"code": "12"}, "geometry": None})
+            self._write_json(site_dir / "boundaries" / "province.geojson", province_geojson)
+
+            errors = validate_public_site_data(site_dir)
+            self.assertTrue(any("invalid source_date" in error for error in errors))
+            self.assertTrue(any("metrics/province/trend/12.json" in error for error in errors))
+            self.assertTrue(any("search_index row 1" in error for error in errors))
+            self.assertTrue(any("boundaries/province.geojson feature 1" in error for error in errors))
+
     def _write_fixture(self, site_dir: Path) -> None:
         (site_dir / "boundaries").mkdir(parents=True)
         for level in ("province", "regency", "district"):

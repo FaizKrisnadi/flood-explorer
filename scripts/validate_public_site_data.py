@@ -4,6 +4,7 @@ import json
 import math
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -11,7 +12,7 @@ _SCRIPTS_DIR = PROJECT_ROOT / "scripts"
 if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
-from audit_report_sources import source_url_error  # noqa: E402
+from audit_report_sources import record_errors  # noqa: E402
 
 SITE_DATA_DIR = PROJECT_ROOT / "site" / "data" / "latest"
 PUBLIC_LEVELS = ("province", "regency", "district")
@@ -72,6 +73,52 @@ def _float_or_none(value):
         return float(value)
     except (TypeError, ValueError):
         return None
+
+
+def _is_valid_iso_date(value: object) -> bool:
+    if not isinstance(value, str) or len(value) != 10:
+        return False
+    try:
+        date.fromisoformat(value)
+        return True
+    except ValueError:
+        return False
+
+
+def _validate_qualitative_rows(
+    rows: list, relative_path: str | Path, list_key: str, required_keys: set[str]
+) -> list[str]:
+    errors: list[str] = []
+    invalid_states: set[str] = set()
+    for index, item in enumerate(rows):
+        if not isinstance(item, dict) or not required_keys.issubset(set(item)):
+            errors.append(f"{relative_path} row {index} is missing required qualitative fields.")
+            continue
+        if list_key == "events":
+            source_date = item.get("source_date")
+            if not _is_valid_iso_date(source_date):
+                errors.append(f"{relative_path} row {index} has invalid source_date: {source_date!r}")
+            event_date = item.get("event_date")
+            if event_date not in (None, "") and not _is_valid_iso_date(event_date):
+                errors.append(f"{relative_path} row {index} has invalid event_date: {event_date!r}")
+            supporting = item.get("supporting_records")
+            if isinstance(supporting, list):
+                for support_index, support in enumerate(supporting):
+                    if isinstance(support, dict):
+                        support_date = support.get("source_date")
+                        if support_date not in (None, "") and not _is_valid_iso_date(support_date):
+                            errors.append(
+                                f"{relative_path} row {index} supporting_records[{support_index}] has invalid source_date: {support_date!r}"
+                            )
+        elif list_key == "states":
+            public_state = item.get("public_state")
+            if public_state not in QUALITATIVE_PUBLIC_STATES:
+                invalid_states.add(str(public_state))
+    if invalid_states:
+        errors.append(
+            f"{relative_path} contains unsupported public_state values: {', '.join(sorted(invalid_states))}"
+        )
+    return errors
 
 
 def summarize_month_shard_rows(month_dir: Path, level: str) -> tuple[dict[str, dict], set[str], list[str]]:
@@ -328,10 +375,11 @@ def featured_reference_issues(
         if featured is None:
             errors.append(f"{label} reference unknown featured event `{featured_id}`.")
             continue
-        reason = source_url_error(featured.get("source_url"))
-        if reason:
+        issues = record_errors(featured)
+        if issues:
+            reasons = ", ".join(dict.fromkeys(issue["reason"] for issue in issues))
             warnings.append(
-                f"{label} feature event `{featured_id}` whose source link is not publishable ({reason}); "
+                f"{label} feature event `{featured_id}` whose source link is not publishable ({reasons}); "
                 "the browser will withhold it."
             )
     return errors, warnings
@@ -362,8 +410,7 @@ def validate_qualitative_assets(manifest: dict, site_dir: Path) -> tuple[list[st
         if rows is None:
             errors.append(f"{path.relative_to(site_dir)} must contain a list or a `{list_key}` list.")
             continue
-        if rows and not required_keys.issubset(set(rows[0])):
-            errors.append(f"{path.relative_to(site_dir)} is missing required qualitative fields.")
+        errors.extend(_validate_qualitative_rows(rows, path.relative_to(site_dir), list_key, required_keys))
         global_payloads[list_key] = [row for row in rows if isinstance(row, dict)]
 
     state_errors, state_warnings = featured_reference_issues(
@@ -374,16 +421,19 @@ def validate_qualitative_assets(manifest: dict, site_dir: Path) -> tuple[list[st
 
     if not regency_index_path.exists():
         errors.append(f"Missing regency qualitative index: {regency_index_path.relative_to(site_dir)}")
-        return errors
+        return errors, warnings
 
     regency_index = normalize_regency_index(load_json(regency_index_path))
     if regency_index is None:
         errors.append(f"{regency_index_path.relative_to(site_dir)} must contain a list of rows or a legacy row map.")
-        return errors
+        return errors, warnings
 
     seen_admin_codes: set[str] = set()
     seen_slugs: set[str] = set()
     for row in regency_index:
+        if not isinstance(row, dict):
+            errors.append(f"{regency_index_path.relative_to(site_dir)} rows must be objects.")
+            continue
         missing = sorted(QUALITATIVE_INDEX_KEYS - set(row))
         if missing:
             errors.append(
@@ -419,16 +469,7 @@ def validate_qualitative_assets(manifest: dict, site_dir: Path) -> tuple[list[st
             if payload_rows is None:
                 errors.append(f"{relative_path} must contain a list or a `{list_key}` list.")
                 continue
-            if payload_rows and not required_keys.issubset(set(payload_rows[0])):
-                errors.append(f"{relative_path} is missing required qualitative fields.")
-            if payload_label == "states":
-                invalid_states = sorted(
-                    {item.get("public_state") for item in payload_rows if item.get("public_state") not in QUALITATIVE_PUBLIC_STATES}
-                )
-                if invalid_states:
-                    errors.append(
-                        f"{relative_path} contains unsupported public_state values: {', '.join(str(state) for state in invalid_states)}"
-                    )
+            errors.extend(_validate_qualitative_rows(payload_rows, relative_path, list_key, required_keys))
             bundle_payloads.setdefault(list_key, []).extend(item for item in payload_rows if isinstance(item, dict))
 
         state_errors, state_warnings = featured_reference_issues(
@@ -479,10 +520,13 @@ def validate_search_index(search_index: list[dict]) -> list[str]:
     errors: list[str] = []
     if not isinstance(search_index, list) or not search_index:
         return ["search_index.json must contain a non-empty list."]
-    sample = search_index[0]
-    if set(sample) != SEARCH_INDEX_KEYS:
-        errors.append("search_index rows must use the published search key contract.")
-    invalid_levels = sorted({row.get("level") for row in search_index if row.get("level") not in PUBLIC_LEVELS})
+    for index, row in enumerate(search_index):
+        if not isinstance(row, dict) or set(row) != SEARCH_INDEX_KEYS:
+            errors.append(f"search_index row {index} must use the published search key contract.")
+            break
+    invalid_levels = sorted(
+        {str(row.get("level")) for row in search_index if isinstance(row, dict) and row.get("level") not in PUBLIC_LEVELS}
+    )
     if invalid_levels:
         errors.append(f"search_index contains unsupported levels: {', '.join(invalid_levels)}")
     return errors
@@ -504,12 +548,14 @@ def validate_boundary_assets(manifest: dict, site_dir: Path) -> list[str]:
             errors.append(f"{relative_path} must be a GeoJSON FeatureCollection.")
             continue
         features = geojson.get("features", [])
-        if not features:
+        if not isinstance(features, list) or not features:
             errors.append(f"{relative_path} must contain at least one feature.")
             continue
-        properties = features[0].get("properties", {})
-        if not GEOJSON_PROPERTY_KEYS.issubset(set(properties)):
-            errors.append(f"{relative_path} is missing required boundary properties.")
+        for index, feature in enumerate(features):
+            properties = feature.get("properties") if isinstance(feature, dict) else None
+            if not isinstance(properties, dict) or not GEOJSON_PROPERTY_KEYS.issubset(set(properties)):
+                errors.append(f"{relative_path} feature {index} is missing required boundary properties.")
+                break
     return errors
 
 
@@ -530,7 +576,7 @@ def validate_metric_assets(manifest: dict, site_dir: Path) -> list[str]:
             summary = load_json(summary_path)
             if not isinstance(summary, list):
                 errors.append(f"{summary_path.relative_to(site_dir)} must contain a list.")
-            elif summary and set(summary[0]) != SUMMARY_KEYS:
+            elif any(not isinstance(row, dict) or set(row) != SUMMARY_KEYS for row in summary):
                 errors.append(f"{summary_path.relative_to(site_dir)} rows must match the summary metric contract.")
         if not month_dir.is_dir():
             errors.append(f"Missing month directory for {level}: {month_dir.relative_to(site_dir)}")
@@ -545,28 +591,36 @@ def validate_metric_assets(manifest: dict, site_dir: Path) -> list[str]:
             if not MONTH_PATTERN.match(month):
                 errors.append(f"Invalid month token for {level}: {month}")
                 continue
-            month_path = month_dir / f"{month}.json"
-            if not month_path.exists():
-                errors.append(f"Missing monthly metric shard for {level}: {month_path.relative_to(site_dir)}")
-        if trend_dir.is_dir() and not any(trend_dir.glob("*.json")):
-            errors.append(f"Trend directory for {level} must contain JSON shards.")
-        else:
-            sample_months = sorted({months[0], months[-1]})
-            for month in sample_months:
+            if month_dir.is_dir():
                 month_path = month_dir / f"{month}.json"
                 if not month_path.exists():
+                    errors.append(f"Missing monthly metric shard for {level}: {month_path.relative_to(site_dir)}")
+        if month_dir.is_dir():
+            for month_path in sorted(month_dir.glob("*.json")):
+                try:
+                    month_payload = load_json(month_path)
+                except (OSError, json.JSONDecodeError):
+                    errors.append(f"Month shard for {level} is not readable JSON: {month_path.name}")
                     continue
-                month_payload = load_json(month_path)
                 if not isinstance(month_payload, list):
                     errors.append(f"{month_path.relative_to(site_dir)} must contain a list.")
-                elif month_payload and set(month_payload[0]) != TIME_SERIES_KEYS:
+                elif any(not isinstance(row, dict) or set(row) != TIME_SERIES_KEYS for row in month_payload):
                     errors.append(f"{month_path.relative_to(site_dir)} rows must match the time-series metric contract.")
-            sample_trend_path = sorted(trend_dir.glob("*.json"))[0]
-            trend_payload = load_json(sample_trend_path)
-            if not isinstance(trend_payload, list):
-                errors.append(f"{sample_trend_path.relative_to(site_dir)} must contain a list.")
-            elif trend_payload and set(trend_payload[0]) != TIME_SERIES_KEYS:
-                errors.append(f"{sample_trend_path.relative_to(site_dir)} rows must match the time-series metric contract.")
+        if trend_dir.is_dir():
+            trend_paths = sorted(trend_dir.glob("*.json"))
+            if not trend_paths:
+                errors.append(f"Trend directory for {level} must contain JSON shards.")
+            else:
+                for trend_path in trend_paths:
+                    try:
+                        trend_payload = load_json(trend_path)
+                    except (OSError, json.JSONDecodeError):
+                        errors.append(f"Trend shard for {level} is not readable JSON: {trend_path.name}")
+                        continue
+                    if not isinstance(trend_payload, list):
+                        errors.append(f"{trend_path.relative_to(site_dir)} must contain a list.")
+                    elif any(not isinstance(row, dict) or set(row) != TIME_SERIES_KEYS for row in trend_payload):
+                        errors.append(f"{trend_path.relative_to(site_dir)} rows must match the time-series metric contract.")
         errors.extend(check_summary_month_consistency(level, config, site_dir))
     return errors
 

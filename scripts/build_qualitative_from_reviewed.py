@@ -5,11 +5,11 @@ import csv
 import json
 import shutil
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
-from audit_report_sources import source_url_error
+from audit_report_sources import record_errors, source_url_error
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
@@ -51,9 +51,18 @@ def normalize_tags(raw: str | None) -> list[str]:
 def normalize_date(value: str | None, fallback: str = "") -> str:
     text = (value or "").strip()
     if len(text) == 10:
-        return text
+        try:
+            date.fromisoformat(text)
+            return text
+        except ValueError:
+            return fallback
     if len(text) == 7:
-        return f"{text}-01"
+        candidate = f"{text}-01"
+        try:
+            date.fromisoformat(candidate)
+            return candidate
+        except ValueError:
+            return fallback
     return fallback
 
 
@@ -217,11 +226,20 @@ def build_assets(reviewed_dir: Path) -> tuple[list[dict[str, Any]], list[dict[st
                 ),
             )
             # Stable re-sort: a record whose source link survives public URL screening
-            # anchors the group when one exists. Records with placeholder links stay in
-            # the payload as supporting evidence but cannot headline a report.
+            # anchors the group when one exists.
             publishable_rows.sort(key=lambda row: source_url_error(row.get("source_url")) is not None)
             featured = publishable_rows[0]
-            supporting = publishable_rows[1:]
+            if source_url_error(featured.get("source_url")) is None:
+                # Omit ineligible supporting records from public event payloads so recursive
+                # fail-closed browser screening never withholds a valid featured report.
+                # Raw placeholder rows remain preserved in the reviewed CSV inputs.
+                supporting = [
+                    row
+                    for row in publishable_rows[1:]
+                    if source_url_error(row.get("source_url")) is None
+                ]
+            else:
+                supporting = publishable_rows[1:]
             payload = event_payload(featured, supporting)
             regency_events.append(payload)
             grouped_events_for_state[key[:3]].append(payload)
@@ -237,9 +255,8 @@ def build_assets(reviewed_dir: Path) -> tuple[list[dict[str, Any]], list[dict[st
                 reverse=True,
             )
             # Review states describe what the public site will actually render, so they
-            # count only records whose source links pass the same URL screening the
-            # browser applies. Placeholder-linked records remain in the events payload.
-            eligible_events = [item for item in publishable_events if source_url_error(item.get("source_url")) is None]
+            # enforce the same recursive URL screening as the auditor and browser.
+            eligible_events = [item for item in publishable_events if not record_errors(item)]
 
             additional_count = 0
             if eligible_events:
@@ -248,7 +265,7 @@ def build_assets(reviewed_dir: Path) -> tuple[list[dict[str, Any]], list[dict[st
                     1
                     for item in eligible_events
                     for record in item.get("supporting_records", [])
-                    if source_url_error(record.get("source_url")) is None
+                    if not record_errors(record)
                 )
                 public_state = "has_featured_report_and_more" if additional_count > 0 else "has_featured_report_only"
                 featured_event_id = eligible_events[0].get("event_id", "")

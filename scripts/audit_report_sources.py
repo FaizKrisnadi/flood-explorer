@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,10 @@ from urllib.parse import urlsplit
 ROOT = Path(__file__).resolve().parents[1]
 PLACEHOLDER_HOSTS = {"example.com", "example.org", "example.net", "localhost"}
 GENERIC_PATHS = {"", "index.html", "index.htm", "index.php", "home", "news", "berita", "en", "id"}
+SCHEME_PREFIX_RE = re.compile(r"^https?://", re.IGNORECASE)
+PRIVATE_IPV4_RE = re.compile(
+    r"^(?:0\.|10\.|127\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.|192\.168\.)"
+)
 
 
 def source_url_error(value: object) -> str | None:
@@ -21,16 +26,26 @@ def source_url_error(value: object) -> str | None:
         return "missing_source_url"
     if any(c.isspace() for c in value):
         return "malformed_source_url"
+    if not SCHEME_PREFIX_RE.match(value):
+        return "malformed_source_url"
     try:
         parsed = urlsplit(value)
-        host = (parsed.hostname or "").lower()
-        port = parsed.port
+        host = (parsed.hostname or "").lower().rstrip(".")
+        _ = parsed.port
     except ValueError:
         return "malformed_source_url"
-    if parsed.scheme not in {"https", "http"} or "." not in host or parsed.username or parsed.password:
+    if (
+        parsed.scheme not in {"https", "http"}
+        or "." not in host
+        or ":" in host
+        or parsed.username
+        or parsed.password
+    ):
         return "malformed_source_url"
     if any(host == blocked or host.endswith("." + blocked) for blocked in PLACEHOLDER_HOSTS):
         return "placeholder_source_url"
+    if PRIVATE_IPV4_RE.match(host):
+        return "private_source_url"
     if parsed.path.strip("/").lower() in GENERIC_PATHS:
         return "generic_source_url"
     return None

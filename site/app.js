@@ -1,4 +1,4 @@
-import { calendarMonths, clampMonth, formatFullDate, latestYearRange, legendBreaks, colorIndex, toCsv } from "./explorer-utils.mjs?v=20261030";
+import { calendarMonths, clampMonth, formatFullDate, latestYearRange, legendBreaks, colorIndex, timelineFillBounds, toCsv } from "./explorer-utils.mjs?v=20261217";
 
 /* ═══════════════════════════════════════════════════
    INDONESIA FLOOD EXPLORER — Map workspace
@@ -23,7 +23,6 @@ const state = {
   selectedCode: null,
   selectedFeature: null,
   boundaryCache: new Map(),
-  metricCache: new Map(),
   summaryCache: new Map(),
   monthCache: new Map(),
   trendCache: new Map(),
@@ -32,6 +31,7 @@ const state = {
   map: null,
   mapStyleReady: false,
   mapInteractionsBound: false,
+  basemapVersion: 0,
   currentGeojsonData: null,
   currentLookup: new Map(),
   currentLookupMode: "summary_all_time",
@@ -830,40 +830,6 @@ function resolveRelatedItemMedia(item) {
   return normalizeMediaCandidate(item.mediaType, item.mediaUrl, item.sourceUrl);
 }
 
-function fallbackSourceUrlForName(sourceName) {
-  const label = String(sourceName || "").trim().toLowerCase();
-  if (!label) return "";
-  if (label.includes("ayo bandung")) return "https://www.ayobandung.com";
-  if (label.includes("kompas")) return "https://www.kompas.com";
-  if (label.includes("berita jakarta")) return "https://www.beritajakarta.id";
-  if (label.includes("suara merdeka")) return "https://www.suaramerdeka.com";
-  if (label.includes("antara")) return "https://www.antaranews.com";
-  if (label.includes("tempo")) return "https://www.tempo.co";
-  if (label.includes("liputan 6") || label.includes("liputan6")) return "https://www.liputan6.com";
-  if (label.includes("tribun")) return "https://www.tribunnews.com";
-  if (label.includes("metrotv")) return "https://www.metrotvnews.com";
-  if (label.includes("kompastv")) return "https://www.youtube.com/@KOMPASTV";
-  if (label.includes("tvone")) return "https://www.tvonenews.com";
-  if (label.includes("detik")) return "https://www.detik.com";
-  if (label.includes("cnn indonesia")) return "https://www.cnnindonesia.com";
-  if (label.includes("harian analisa")) return "https://www.hariananalisa.com";
-  if (label.includes("jawa pos")) return "https://www.jawapos.com";
-  if (label.includes("kawentar")) return "https://kawentar.com";
-  if (label.includes("magelang ekspres")) return "https://magelangekspres.disway.id";
-  if (label.includes("malang post")) return "https://malang-post.com";
-  if (label.includes("memo x") || label.includes("memox")) return "https://memox.co.id";
-  if (label.includes("pantura post")) return "https://panturapost.com";
-  if (label.includes("pikiran rakyat")) return "https://www.pikiran-rakyat.com";
-  if (label.includes("radar bogor")) return "https://radarbogor.jawapos.com";
-  if (label.includes("radar kediri")) return "https://radarkediri.jawapos.com";
-  if (label.includes("radar pekalongan")) return "https://radarpekalongan.id";
-  if (label.includes("siantar 24 jam")) return "https://siantar24jam.com";
-  if (label.includes("solopos")) return "https://www.solopos.com";
-  if (label.includes("sukabumi update")) return "https://sukabumiupdate.com";
-  if (label.includes("waspada")) return "https://waspada.id";
-  return "";
-}
-
 function resolveSourceHref(item) {
   return normalizePublicUrl(item?.sourceUrl);
 }
@@ -1451,17 +1417,19 @@ function syncTimelineSliders() {
 
 function updateTimelineFill() {
   if (!timelineFill || !dateFromInput || !dateToInput) return;
-  const min = parseFloat(dateFromInput.min) || 0;
-  const max = parseFloat(dateFromInput.max) || 1;
-  const range = max - min;
-  if (range <= 0) { timelineFill.style.display = "none"; return; }
-  const fromVal = parseFloat(dateFromInput.value) || 0;
-  const toVal = parseFloat(dateToInput.value) || max;
-  const leftPct = ((fromVal - min) / range) * 100;
-  const rightPct = ((max - toVal) / range) * 100;
+  const bounds = timelineFillBounds(
+    dateFromInput.min,
+    dateFromInput.max,
+    dateFromInput.value,
+    dateToInput.value
+  );
+  if (!bounds) {
+    timelineFill.style.display = "none";
+    return;
+  }
   timelineFill.style.display = "";
-  timelineFill.style.left = leftPct + "%";
-  timelineFill.style.right = rightPct + "%";
+  timelineFill.style.left = bounds.leftPct + "%";
+  timelineFill.style.right = bounds.rightPct + "%";
 }
 
 /* ─── Controls ─── */
@@ -1658,10 +1626,10 @@ function initMap() {
   });
 }
 
-async function waitForMapStyleReady(timeoutMs = 8000) {
-  if (!state.map) return false;
+function waitForMapStyleReady(timeoutMs = 8000) {
+  if (!state.map) return Promise.resolve(false);
 
-  return await new Promise((resolve) => {
+  return new Promise((resolve) => {
     let settled = false;
     let timeoutId = null;
 
@@ -1672,33 +1640,36 @@ async function waitForMapStyleReady(timeoutMs = 8000) {
       resolve(ready);
     };
 
-    const handleIdle = () => {
-      finish(state.map?.isStyleLoaded() || false);
+    const handleStyleLoad = () => {
+      finish(true);
     };
 
-    const handleError = () => {
-      finish(state.map?.isStyleLoaded() || false);
+    const handleIdle = () => {
+      if (state.map?.isStyleLoaded()) finish(true);
     };
 
     const cleanup = () => {
       if (timeoutId) window.clearTimeout(timeoutId);
+      state.map?.off("style.load", handleStyleLoad);
       state.map?.off("idle", handleIdle);
-      state.map?.off("error", handleError);
     };
 
     timeoutId = window.setTimeout(() => finish(state.map?.isStyleLoaded() || false), timeoutMs);
+    state.map.on("style.load", handleStyleLoad);
     state.map.on("idle", handleIdle);
-    state.map.on("error", handleError);
   });
 }
 
 async function applyBasemapMode(mode) {
   if (!state.map) return;
+  const switchVersion = ++state.basemapVersion;
+  unbindMapInteractions();
   state.mapStyleReady = false;
-  state.mapInteractionsBound = false;
+  const styleReady = waitForMapStyleReady();
   state.map.setStyle(buildStyleDefinition(mode));
   updateMapNotice();
-  const ready = await waitForMapStyleReady();
+  const ready = await styleReady;
+  if (switchVersion !== state.basemapVersion) return;
   state.mapStyleReady = ready;
   if (ready) {
     await renderExplorer();
@@ -2043,19 +2014,20 @@ function ensureBoundaryLayers() {
 function updateBoundarySource() {
   const source = state.map.getSource("boundaries");
   if (!source) return;
+  state.lastHoveredAdminCode = null;
   source.setData(state.currentGeojsonData);
 }
 
 function bindMapInteractions() {
   if (state.mapInteractionsBound) return;
- state.lastHoveredAdminCode = null;
+  state.lastHoveredAdminCode = null;
 
   state.handlers.mousemove = (event) => {
     const feature = event.features?.[0];
     if (!feature) return;
     state.map.getCanvas().style.cursor = "pointer";
     const popup = ensureMapHoverPopup();
-    const adminCode = feature.properties?.admin_code ?? null;
+    const adminCode = feature.properties?.code ?? null;
     if (popup.isOpen() && adminCode !== null && adminCode === state.lastHoveredAdminCode) {
       popup.setLngLat(event.lngLat);
     } else {
@@ -2095,6 +2067,7 @@ function unbindMapInteractions() {
   state.map.off("mouseleave", "boundary-fill", state.handlers.mouseleave);
   state.map.off("click", "boundary-fill", state.handlers.click);
   state.hoverPopup?.remove();
+  state.lastHoveredAdminCode = null;
   state.mapInteractionsBound = false;
 }
 

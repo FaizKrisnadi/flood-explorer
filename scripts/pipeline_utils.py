@@ -57,6 +57,26 @@ def sql_unquote(token: str) -> Any:
         return token
 
 
+def _find_statement_end(sql_text: str, start: int) -> int:
+    """Return the index of the next semicolon outside single-quoted SQL literals."""
+    in_string = False
+    i = start
+    length = len(sql_text)
+    while i < length:
+        char = sql_text[i]
+        if char == "'":
+            if in_string and i + 1 < length and sql_text[i + 1] == "'":
+                i += 2
+                continue
+            in_string = not in_string
+            i += 1
+            continue
+        if not in_string and char == ";":
+            return i
+        i += 1
+    return length
+
+
 def extract_insert_tuples(sql_text: str) -> list[list[Any]]:
     rows: list[list[Any]] = []
     marker = "VALUES"
@@ -65,8 +85,9 @@ def extract_insert_tuples(sql_text: str) -> list[list[Any]]:
         values_index = sql_text.find(marker, start)
         if values_index == -1:
             break
-        semicolon_index = sql_text.find(";", values_index)
-        block = sql_text[values_index + len(marker) : semicolon_index]
+        block_start = values_index + len(marker)
+        block_end = _find_statement_end(sql_text, block_start)
+        block = sql_text[block_start:block_end]
         tuple_buffer: list[Any] = []
         field_buffer: list[str] = []
         depth = 0
@@ -107,7 +128,7 @@ def extract_insert_tuples(sql_text: str) -> list[list[Any]]:
                 continue
             field_buffer.append(char)
             i += 1
-        start = semicolon_index + 1
+        start = block_end + 1
     return rows
 
 

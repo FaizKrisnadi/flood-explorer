@@ -9,9 +9,10 @@
       // Require an absolute URL, matching the offline audit.
       if (!/^https?:\/\//i.test(value)) return false;
       const url = new URL(value);
-      if (!['https:', 'http:'].includes(url.protocol) || !url.hostname.includes('.') || url.username || url.password) return false;
-      if (blocked.some(host => url.hostname === host || url.hostname.endsWith('.' + host))) return false;
-      if (/^(127\.|10\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|0\.0\.0\.0$)/.test(url.hostname)) return false;
+      const host = url.hostname.toLowerCase().replace(/\.+$/, '');
+      if (!['https:', 'http:'].includes(url.protocol) || !host.includes('.') || url.username || url.password) return false;
+      if (blocked.some(item => host === item || host.endsWith('.' + item))) return false;
+      if (/^(0\.|10\.|127\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|192\.168\.)/.test(host)) return false;
       return !generic.has(url.pathname.replace(/^\/+|\/+$/g, '').toLowerCase());
     } catch (_) { return false; }
   }

@@ -29,6 +29,17 @@ QUALITATIVE_ROUTE_VERSION = "qualitative-v1"
 QUALITATIVE_GLOBAL_EVENTS_FILE = "qualitative_events.json"
 QUALITATIVE_GLOBAL_STATES_FILE = "geography_review_states.json"
 QUALITATIVE_REGENCY_DIR = "regencies"
+BOUNDARY_PROPERTY_ALLOWLIST = (
+    "code",
+    "name",
+    "level",
+    "province_code",
+    "regency_code",
+    "district_code",
+    "village_code",
+    "boundary_source",
+)
+DEFAULT_COORD_PRECISION = 5
 
 FREE_BASEMAPS = {
     "map": {
@@ -137,6 +148,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--site-dir", type=Path, default=SITE_DIR)
     parser.add_argument("--dataset-version", default=datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ"))
     parser.add_argument("--geometry-simplify", type=float, default=0.001)
+    parser.add_argument("--coord-precision", type=int, default=DEFAULT_COORD_PRECISION)
     return parser.parse_args()
 
 
@@ -147,7 +159,61 @@ def simplify_geometry(geometry, tolerance: float):
     return simplified if not simplified.is_empty else geometry
 
 
-def write_boundary_geojson(path: Path, rows: list[dict], tolerance: float) -> None:
+def round_coordinates(coords, precision: int):
+    if precision < 0:
+        return coords
+    if isinstance(coords, (list, tuple)):
+        if len(coords) >= 2 and all(isinstance(item, (int, float)) for item in coords):
+            return [round(float(item), precision) for item in coords]
+        return [round_coordinates(item, precision) for item in coords]
+    return coords
+
+
+def round_geojson_geometry(geom_mapping: dict, precision: int) -> dict:
+    if precision < 0:
+        return geom_mapping
+    rounded = dict(geom_mapping)
+    if "coordinates" in rounded:
+        rounded["coordinates"] = round_coordinates(rounded["coordinates"], precision)
+    if "geometries" in rounded:
+        rounded["geometries"] = [
+            round_geojson_geometry(child, precision) for child in rounded["geometries"]
+        ]
+    return rounded
+
+
+def read_geojson_boundary_rows(path: Path) -> list[dict]:
+    from shapely.geometry import shape
+
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    rows: list[dict] = []
+    for feature in payload.get("features", []):
+        props = dict(feature.get("properties") or {})
+        geometry_data = feature.get("geometry")
+        if geometry_data is None:
+            continue
+        props["geometry"] = shape(geometry_data)
+        rows.append(props)
+    return rows
+
+
+def load_boundary_rows_for_level(processed_dir: Path, level: str) -> list[dict] | None:
+    geoparquet_path = processed_dir / f"dim_boundary_{level}.geoparquet"
+    if geoparquet_path.exists():
+        return read_geoparquet_rows(geoparquet_path)
+
+    geojson_path = processed_dir / f"dim_boundary_{level}.geojson"
+    if geojson_path.exists():
+        return read_geojson_boundary_rows(geojson_path)
+    return None
+
+
+def write_boundary_geojson(
+    path: Path,
+    rows: list[dict],
+    tolerance: float,
+    coord_precision: int = DEFAULT_COORD_PRECISION,
+) -> None:
     from shapely.geometry import mapping
 
     features = []
@@ -156,17 +222,8 @@ def write_boundary_geojson(path: Path, rows: list[dict], tolerance: float) -> No
         features.append(
             {
                 "type": "Feature",
-                "properties": {
-                    "code": row["code"],
-                    "name": row["name"],
-                    "level": row["level"],
-                    "province_code": row["province_code"],
-                    "regency_code": row["regency_code"],
-                    "district_code": row["district_code"],
-                    "village_code": row["village_code"],
-                    "boundary_source": row.get("boundary_source"),
-                },
-                "geometry": mapping(geometry),
+                "properties": {key: row.get(key) for key in BOUNDARY_PROPERTY_ALLOWLIST},
+                "geometry": round_geojson_geometry(mapping(geometry), coord_precision),
             }
         )
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -174,12 +231,6 @@ def write_boundary_geojson(path: Path, rows: list[dict], tolerance: float) -> No
         json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False, separators=(",", ":")),
         encoding="utf-8",
     )
-
-
-def copy_compact_geojson(src: Path, dest: Path) -> None:
-    data = json.loads(src.read_text(encoding="utf-8"))
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
 def reset_public_site_data(site_dir: Path) -> None:
@@ -359,14 +410,9 @@ def main() -> int:
 
     boundary_rows_by_level = {}
     for level in PUBLIC_SITE_LEVELS:
-        boundary_geojson_path = args.processed_dir / f"dim_boundary_{level}.geojson"
-        if boundary_geojson_path.exists():
-            boundary_rows_by_level[level] = boundary_geojson_path
-            continue
-
-        boundary_path = args.processed_dir / f"dim_boundary_{level}.geoparquet"
-        if boundary_path.exists():
-            boundary_rows_by_level[level] = read_geoparquet_rows(boundary_path)
+        rows = load_boundary_rows_for_level(args.processed_dir, level)
+        if rows is not None:
+            boundary_rows_by_level[level] = rows
 
     metric_assets = {}
     for level in LEVELS:
@@ -381,11 +427,12 @@ def main() -> int:
     boundary_assets = {}
     for level in available_levels:
         rel_path = f"boundaries/{level}.geojson"
-        boundary_source = boundary_rows_by_level[level]
-        if isinstance(boundary_source, Path):
-            copy_compact_geojson(boundary_source, args.site_dir / rel_path)
-        else:
-            write_boundary_geojson(args.site_dir / rel_path, boundary_source, args.geometry_simplify)
+        write_boundary_geojson(
+            args.site_dir / rel_path,
+            boundary_rows_by_level[level],
+            args.geometry_simplify,
+            args.coord_precision,
+        )
         boundary_assets[level] = rel_path
 
     search_index = build_search_index(admin_rows, available_levels)
