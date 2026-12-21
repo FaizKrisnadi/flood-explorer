@@ -53,7 +53,7 @@ const state = {
 
 /* ─── Sequential atlas palette: recorded activity, not forecast risk ─── */
 const COLOR_STEPS = ["#edf1eb", "#d3e3d7", "#9fc9b7", "#62ad9c", "#2a817e", "#164b57"];
-const APP_ASSET_VERSION = "20261023-workspace";
+const APP_ASSET_VERSION = "20261221-news";
 const pendingJsonRequests = new Map();
 const jsonCache = new Map();
 let transientStatusTimer = null;
@@ -336,6 +336,7 @@ function normalizeQualitativeEvent(event) {
           sourceDate: record.source_date || "",
           sourceName: record.source_name || "",
           sourceUrl: normalizePublicUrl(record.source_url || ""),
+          summaryEn: record.summary_en || "",
         }))
       : [],
   };
@@ -585,6 +586,9 @@ function summaryMatchesHeadline(summary, headline) {
 }
 
 function preferredRelatedHeadline(item, selectionLabel = "") {
+  if (state.language === "id" && !item?.summaryId && (item?.headline || "").trim() && !isGenericQualitativeHeadline(item.headline)) {
+    return item.headline.trim();
+  }
   if (state.language === "id") {
     return (item?.locationLabel || selectionLabel || item?.eventId || "").trim();
   }
@@ -599,6 +603,9 @@ function preferredRelatedHeadline(item, selectionLabel = "") {
 }
 
 function preferredFeaturedHeadline(item, selectionLabel = "") {
+  if (state.language === "id" && !item?.summaryId && (item?.headline || "").trim() && !isGenericQualitativeHeadline(item.headline)) {
+    return item.headline.trim();
+  }
   if (state.language === "id") {
     return (item?.locationLabel || selectionLabel || item?.eventId || "").trim();
   }
@@ -680,7 +687,7 @@ function createRelatedRecordItems(events) {
         sourceName: record.sourceName,
         sourceUrl: record.sourceUrl,
         summaryId: "",
-        summaryEn: "",
+        summaryEn: record.summaryEn || "",
         locationLabel: event.locationLabel,
         impactTags: [],
         claimType: record.claimType,
@@ -2323,6 +2330,7 @@ async function renderSelection(renderVersion) {
     selectionEmpty.classList.remove("is-hidden");
     selectionDetails.classList.add("is-hidden");
     await renderTrendChart(null, renderVersion);
+    await renderNewsResponse(null, renderVersion);
     await renderEvidence(null, renderVersion);
     await renderQualitativeData(state.selectedCode, renderVersion, null);
     return;
@@ -2347,6 +2355,7 @@ async function renderSelection(renderVersion) {
     ? state.currentDateFrom
     : evidenceMonthEntry?.month || null;
   await renderTrendChart(feature.properties.code, renderVersion, highlightedMonth);
+  await renderNewsResponse(feature.properties.code, renderVersion);
   await renderEvidence(feature.properties.code, renderVersion, evidenceMonthEntry);
   await renderQualitativeData(feature.properties.code, renderVersion, feature);
 }
@@ -2591,6 +2600,66 @@ async function renderTrendChart(code, renderVersion, highlightedMonth = null) {
       },
     },
   });
+}
+
+/* ─── News response: coded flood-news articles by response type ─── */
+async function renderNewsResponse(code, renderVersion) {
+  const section = document.querySelector("#response-section");
+  if (!section) return;
+  const config = state.manifest?.news_response;
+  const path = config?.levels?.[state.currentLevel];
+  if (!code || !path) {
+    section.classList.add("is-hidden");
+    return;
+  }
+  let bundle;
+  try {
+    bundle = await loadJson(`./data/latest/${path}`);
+  } catch (error) {
+    console.warn("News response totals unavailable", error);
+    if (renderVersion === state.renderVersion) section.classList.add("is-hidden");
+    return;
+  }
+  if (renderVersion !== state.renderVersion) return;
+  const from = state.currentDateFrom || "0000-00";
+  const to = state.currentDateTo || "9999-99";
+  const sums = new Array(bundle.actions.length).fill(0);
+  for (const [month, counts] of Object.entries(bundle.data?.[code] || {})) {
+    if (month < from || month > to) continue;
+    counts.forEach((value, index) => { sums[index] += value; });
+  }
+  const total = sums.reduce((a, b) => a + b, 0);
+  section.classList.remove("is-hidden");
+  document.querySelector("#response-total").textContent = total
+    ? formatTemplate("news.response_total", { count: formatMetric(total) })
+    : "";
+  const list = document.querySelector("#response-bars");
+  const empty = document.querySelector("#response-empty");
+  list.innerHTML = "";
+  empty.textContent = total ? "" : formatTemplate("news.response_empty", { first: formatMonthLabel(config.first_month), last: formatMonthLabel(config.last_month) });
+  empty.classList.toggle("is-hidden", Boolean(total));
+  const max = Math.max(...sums, 1);
+  bundle.actions
+    .map((action, index) => ({ action, value: sums[index] }))
+    .filter((row) => row.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .forEach((row) => {
+      const item = document.createElement("li");
+      item.className = "response-row";
+      if (row.action === "not_a_response") item.classList.add("is-muted");
+      const label = document.createElement("span");
+      label.className = "response-label";
+      label.textContent = humanizeClaimType(row.action);
+      const value = document.createElement("span");
+      value.className = "response-value";
+      value.textContent = formatMetric(row.value);
+      const bar = document.createElement("span");
+      bar.className = "response-bar";
+      bar.style.setProperty("--w", `${(100 * row.value) / max}%`);
+      bar.setAttribute("aria-hidden", "true");
+      item.append(label, value, bar);
+      list.append(item);
+    });
 }
 
 function setEvidenceEmpty(messageKey) {

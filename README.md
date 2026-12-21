@@ -53,7 +53,8 @@ The numbers behind the map:
 - **Apr 2000 – Feb 2026** of monthly flood footprints — 250 month buckets per geography level.
 - **38 provinces · 514 regencies/cities · 7,285 districts**, all at 100% boundary coverage for the published levels.
 - **4 metrics** per geography: recorded events, flood days, cumulative overlap area, and maximum coverage ratio.
-- **66 qualitative reports on file, 35 currently published** — each is rendered only when its source link passes eligibility screening; the rest stay withheld until a verifiable source is added.
+- **106,890 news reports in 497 regencies** (GDELT, Feb 2015 – Dec 2026), plus 70 hand-curated reports. The news reports are collected automatically and matched to places by name. Each is rendered only when its source link passes eligibility screening; known dead links are hidden.
+- **Response in the news** for 65,164 articles at province level and 35,173 at regency level: what the article reports (emergency response, repair, planning, blame, protest and so on), coded by an open language model (Qwen2.5-32B) from the headline or the full article. The codes are not checked by hand.
 
 ## What the Map Shows
 

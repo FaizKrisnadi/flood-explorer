@@ -926,5 +926,32 @@
     ],
     "event_sample_size": 500
   },
-  "warning_codes": []
+  "warning_codes": [],
+  "news_response": {
+    "levels": {
+      "province": "news/response_province.json",
+      "regency": "news/response_regency.json"
+    },
+    "actions": [
+      "emergency_response",
+      "build_or_repair_infrastructure",
+      "maintenance_or_normalisation",
+      "relocation_or_housing",
+      "budget_or_funding",
+      "plan_or_announcement",
+      "regulation_or_policy",
+      "spatial_planning_or_permits",
+      "blame_or_accountability",
+      "protest_or_dispute",
+      "other",
+      "not_a_response"
+    ],
+    "first_month": "2015-02",
+    "last_month": "2026-12",
+    "articles": {
+      "province": 65164,
+      "regency": 35173
+    },
+    "generated_at": "2026-12-21T11:00:32.713435+00:00"
+  }
 }

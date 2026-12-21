@@ -38,7 +38,7 @@
       integrity="sha384-gNYNsUmuZqDYiT3gbirWTV5K7rt71RoveS/yXAaU09d4ZUmeDVTD3XoqB6uJAIFR"
       crossorigin="anonymous"
     />
-    <link rel="stylesheet" href="styles.css?v=20261023c" />
+    <link rel="stylesheet" href="styles.css?v=20261221" />
   </head>
   <body>
     <div id="map"></div>
@@ -84,6 +84,7 @@
           <div class="selected-metric"><span id="selection-metric-label"></span><strong id="selection-metric-value">—</strong><span id="selection-period"></span></div>
         </div>
         <section class="trend-section"><div class="section-head"><h3 class="sr-only" id="trend-section-title" data-i18n="panel.trends">Tren</h3><span id="trend-period"></span></div><div class="chart-shell"><canvas id="trend-chart" height="180"></canvas></div><p id="trend-empty" class="empty-state"></p></section>
+        <section id="response-section" class="response-section is-hidden" aria-labelledby="response-title"><div class="section-head"><h3 id="response-title" data-i18n="news.response_title">Respons dalam berita</h3><span id="response-total"></span></div><ul id="response-bars" class="response-bars"></ul><p id="response-empty" class="empty-state is-hidden"></p></section>
         <details id="reports-disclosure" class="reports-disclosure"><summary data-i18n="ui.reports">Laporan</summary><div id="qualitative-section" class="report-content is-hidden">
           <div class="section-head">
             <h2 data-i18n="panel.qualitative">Laporan Lapangan</h2>
@@ -139,7 +140,7 @@
             <div class="accordion-content">
               <p class="text-muted method-summary" data-i18n="method.summary">Dashboard ini menggabungkan jejak banjir Groundsource dengan batas administrasi Indonesia agar pola banjir dapat dibaca menurut wilayah dan waktu.</p>
               <p class="text-muted method-summary" data-i18n="method.note.geometry_proxy">Geometri Groundsource diperlakukan sebagai proksi lokasi terdampak yang dilaporkan, bukan batas genangan presisi.</p>
-              <p class="text-muted method-summary" data-i18n="method.note.qualitative_sample">Bagian Laporan Lapangan saat ini masih berupa sampel kurasi awal dari laporan lokal, belum mencakup seluruh kejadian banjir nasional.</p>
+              <p class="text-muted method-summary" data-i18n="method.note.qualitative_sample">Laporan adalah artikel berita yang dikumpulkan otomatis dan dicocokkan ke wilayah berdasarkan nama; belum mencakup seluruh kejadian banjir nasional. Jenis respons dikode oleh model bahasa terbuka (Qwen2.5-32B) dari judul atau, bila tersedia, isi artikel lengkap; belum diperiksa manual.</p>
               <ul id="methodology-list" class="methodology-list"></ul>
             </div>
           </details><div hidden><div id="evidence-section" class="sidebar-section">
@@ -182,6 +183,6 @@
       crossorigin="anonymous"
     ></script>
     <script src="report-integrity.js?v=20261217" defer></script>
-    <script src="app.js?v=20261217" type="module"></script>
+    <script src="app.js?v=20261221" type="module"></script>
   </body>
 </html>
