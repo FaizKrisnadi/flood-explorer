@@ -45,13 +45,28 @@ function glPaint(){
     m.addLayer({id:'near',type:'fill',source:'near',paint:{'fill-color':pale?'#5f7a94':'#8fb0cf','fill-opacity':.07}},under);
     m.addLayer({id:'near-line',type:'line',source:'near',paint:{'line-color':pale?'#5f7a94':'#8fb0cf','line-width':1,'line-opacity':.6}},under);
     m.addLayer({id:'fx',type:'fill',source:'fx',paint:{'fill-color':['get','fill'],'fill-opacity':['interpolate',['linear'],['zoom'],5,['*',['get','on'],far],10,['*',['get','on'],by]]}},under);
-    m.addLayer({id:'fx-line',type:'line',source:'fx',paint:{'line-color':street&&!pale?'#0d1722':'#ffffff','line-width':['case',['==',['get','sel'],1],3,.9],'line-opacity':['case',['==',['get','sel'],1],1,.75]}},under);
+    m.addLayer({id:'fx-line',type:'line',source:'fx',paint:{'line-color':['case',['==',['get','sel'],1],pale?'#14202e':'#ffffff',street&&!pale?'#0d1722':'#ffffff'],'line-width':['case',['==',['get','sel'],1],3,.9],'line-opacity':['case',['==',['get','sel'],1],1,.75]}},under);
     for(const src of['near','fx'])m.addLayer({id:src+'-hot',type:'line',source:src,filter:['==',['get','code'],''],paint:{'line-color':pale?'#d21f2b':'#ffc94d','line-width':3.5}},under);
     GL.hot='';
   }
   GL.pad=o.pad?{left:o.pad.l+8,right:o.pad.r+8,top:o.pad.t+8,bottom:o.pad.b+8}:28;
-  if(GL.fit!==o.scope){const first=GL.fit==null;GL.fit=o.scope;const[a,b,c,d]=o.scope==='ID'?[]:boxOf(o.fs),box=o.scope==='ID'?HOMEBOX:[[a,-d],[c,-b]];
-    const cam=m.cameraForBounds(box,{padding:GL.pad});GL.home=cam?.zoom??m.getZoom();if(cam)m.easeTo({...cam,duration:calm()||first?0:900})}
+  hold();
+  if(GL.fit!==o.scope){const first=!GL.cam;GL.fit=o.scope;const[a,b,c,d]=o.scope==='ID'?[]:boxOf(o.fs),box=o.scope==='ID'?HOMEBOX:[[a,-d],[c,-b]];
+    const cam=m.cameraForBounds(box,{padding:GL.pad});const stay=GL.stay&&cam&&m.getZoom()>cam.zoom+.6;GL.stay=false;GL.home=cam?.zoom??m.getZoom();GL.cam=cam||{center:m.getCenter(),zoom:GL.home};
+    if(cam&&!stay)m.easeTo({...cam,duration:calm()||first?0:900})}
+  glSync();
+}
+/* Nobody should be able to drag Indonesia out of sight: the limit is the opening view with a little to spare. */
+function hold(){
+  const m=GL.map,{clientWidth:W,clientHeight:H}=GL.el,k=W+'x'+H;if(!W||GL.held===k)return;const cam=m.cameraForBounds(HOMEBOX,{padding:GL.pad});if(!cam)return;GL.held=k;
+  const M=maplibregl.MercatorCoordinate,c=M.fromLngLat(cam.center),s=1/(512*2**cam.zoom),dx=W*s*.56,dy=H*s*.56,at=(x,y)=>new M(c.x+x,c.y+y).toLngLat();
+  m.setMaxBounds([at(-dx,dy),at(dx,-dy)]);
+}
+/* Slider, way back, and one-finger dragging, which waits until the map is zoomed in so that a swipe can still scroll the page. */
+function glSync(){
+  const m=GL.map,el=$('#map');if(!m||!el||GL.home==null)return;const r=$('.zoom input',el);if(r)r.value=Math.max(0,m.getZoom()-GL.home)/Math.log2(ZMAX);
+  m.dragPan[GL.touch&&!liveIn()?'disable':'enable']();
+  if(GL.quiet||m.isMoving())return;const a=m.project(GL.cam.center),b=m.project(m.getCenter());moved(el,Math.abs(m.getZoom()-GL.home)>.05||Math.hypot(a.x-b.x,a.y-b.y)>40);
 }
 /* Zooming in on Indonesia swaps provinces for regencies, and back again on the way out. */
 function autoLevel(){
@@ -77,16 +92,16 @@ async function drawLive(el,o){
   if(GL.el.parentNode!==el)el.append(GL.el);
   if(!GL.map){
     const m=GL.map=new maplibregl.Map({container:GL.el,style,center:[118,-2.4],zoom:3.8,maxZoom:14,maxBounds:[[62,-58],[174,58]],renderWorldCopies:false,attributionControl:{compact:false},canvasContextAttributes:{preserveDrawingBuffer:true},dragRotate:false,pitchWithRotate:false,touchPitch:false});
-    GL.shown=glLook();m.scrollZoom.setWheelZoomRate(1/180);m.touchZoomRotate.disableRotation();m.keyboard.disableRotation();let touch=false;
+    GL.shown=glLook();m.scrollZoom.setWheelZoomRate(1/180);m.touchZoomRotate.disableRotation();m.keyboard.disableRotation();GL.touch=matchMedia('(pointer:coarse)').matches;
     m.on('style.load',()=>{GL.styled=true;clearTimeout(GL.wait);glPaint();const e=$('#map');e?.classList.add('live');if(e)tour(e)});
-    m.on('zoom',()=>{const r=$('#map .zoom input');if(r&&GL.home!=null)r.value=(m.getZoom()-GL.home)/Math.log2(ZMAX)});m.on('zoomend',autoLevel);
-    m.on('touchstart',()=>{touch=true});m.on('mousedown',e=>{if(e.originalEvent.pointerType!=='touch'&&!e.originalEvent.sourceCapabilities?.firesTouchEvents)touch=false});
-    m.on('click',e=>{const c=glAt(e);if(touch)tapCard($('#map'),c);else if(c)setScope(c)});
-    m.on('mousemove',e=>{if(touch)return;const c=glAt(e);m.getCanvas().style.cursor=c?'pointer':'';glHot(c||'');if(c)showTip(mapTip(GL.o,c),e.originalEvent.clientX,e.originalEvent.clientY);else hideTip()});
+    m.on('zoom',glSync);m.on('moveend',glSync);m.on('zoomend',autoLevel);
+    GL.el.addEventListener('pointerdown',e=>{GL.touch=e.pointerType==='touch';glSync()},true);GL.el.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')GL.touch=false},true);
+    m.on('click',e=>{const c=glAt(e);if(GL.touch)tapCard($('#map'),c);else if(c&&c!==S.scope){GL.stay=true;setScope(c)}});
+    m.on('mousemove',e=>{if(GL.touch)return;const c=glAt(e);m.getCanvas().style.cursor=c?'pointer':'';glHot(c||'');if(c)showTip(mapTip(GL.o,c),e.originalEvent.clientX,e.originalEvent.clientY);else hideTip()});
     m.on('mouseout',()=>{glHot('');hideTip()});m.on('dragstart',hideTip);m.on('zoomstart',e=>{if(e.originalEvent)hideTip()});glWait();
   }else if(GL.shown!==glLook()){GL.shown=glLook();GL.styled=false;GL.map.setStyle(style,{diff:false});glWait()}
   GL.map.resize();glPaint();
 }
 /* A background that never arrives must not leave an empty panel. */
 const glWait=()=>{clearTimeout(GL.wait);GL.wait=setTimeout(()=>{if(!GL.styled)glOff()},15000)};
-function glOff(){clearTimeout(GL.wait);GL.map?.remove();GL.map=null;GL.el?.remove();GL.el=null;GL.styled=false;GL.fit=null;GL.mode='atlas';toast(T().nobase);const s=$('#base');if(s)s.value='atlas';mapOn()}
+function glOff(){clearTimeout(GL.wait);GL.map?.remove();GL.map=null;GL.el?.remove();GL.el=null;GL.styled=false;GL.fit=GL.cam=GL.held=null;GL.mode='atlas';toast(T().nobase);const s=$('#base');if(s)s.value='atlas';mapOn()}

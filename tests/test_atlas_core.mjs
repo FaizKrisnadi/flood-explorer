@@ -67,6 +67,14 @@ test('the address round-trips every map level', () => {
   }
 });
 
+test('the address keeps the map background', () => {
+  for (const base of ['map', 'imagery', 'hybrid', 'atlas']) for (const lv of ['province', 'regency']) {
+    run(`Object.assign(S,{view:'dash',scope:'ID',lv:'${lv}',base:'${base}',metric:'ev',from:301,to:312});location.hash='#'+toHash();S.base=S.lv='';readHash()`);
+    assert.equal(run('S.base+S.lv'), base + lv);
+  }
+  run(`S.base='map'`);
+});
+
 test('English and Indonesian text have the same keys', () => {
   const keys = lang => run(`Object.keys(TEXT.${lang}).sort().join()`);
   assert.equal(keys('en'), keys('id'));

@@ -5,7 +5,9 @@ const PRE=()=>[['year1',301,312],['year5',253,312],['since',181,312],['all',3,32
 const go=(c,attrs='')=>`<button type="button" class="go" data-a="scope" data-v="${esc(c)}"${attrs}>${esc(name(c))}</button>`;
 const ord=n=>nf(n);
 /* District figures have no news behind them. */
-const noNews=()=>['regency','district'].includes(level(S.scope))||(S.scope==='ID'&&S.lv==='district');
+/* News is matched to regencies, so inside one the news map shows it among its neighbours. */
+const byNews=()=>S.metric==='news'||isResp(S.metric),inReg=()=>['regency','district'].includes(level(S.scope));
+const mapScope=()=>inReg()&&byNews()?S.scope.slice(0,2):S.scope,mapOnCode=()=>mapScope()===S.scope?S.scope:S.scope.slice(0,5);
 function repItem(r){const k=famOf(r[5]),t=T(),day=new Date(r[1]+'T00:00:00').toLocaleDateString(loc(),{day:'numeric',month:'short',year:'numeric'});
   return`<li><a href="${safeUrl(r[4])}" target="_blank" rel="noopener noreferrer">${esc(r[2])}</a>${(S.lang==='en'?r[6]:r[7])?`<p>${esc(S.lang==='en'?r[6]:r[7])}</p>`:''}<div class="m"><span>${esc(r[3])}</span><span>${esc(day)}</span><span>${esc(name(r[0]))}</span>${k>=0?`<span><i class="sw" style="background:${FV(k)}"></i>${esc(t.acts[r[5]])}</span>`:''}</div></li>`}
 
@@ -32,10 +34,10 @@ function kpis(){
 }
 const crumb=()=>{const a=[];let c=S.scope;while(c){a.unshift(c);c=parent(c)}return a.map((x,i)=>i<a.length-1?`<button type="button" data-a="scope" data-v="${esc(x)}">${esc(name(x))}</button><span aria-hidden="true">/</span>`:`<span aria-current="location">${esc(name(x))}</span>`).join('')};
 function lensHtml(){
-  const t=T(),d=noNews(),g=S.metric==='season'?'s':isFlood(S.metric)?'f':S.metric==='news'?'n':'r',o=m=>`<option value="${m}"${m===S.metric?' selected':''}>${esc(t.m[m])}</option>`;
+  const t=T(),g=S.metric==='season'?'s':isFlood(S.metric)?'f':S.metric==='news'?'n':'r',o=m=>`<option value="${m}"${m===S.metric?' selected':''}>${esc(t.m[m])}</option>`;
   const id=S.lang!=='en',G=[['f',t.grpF,'ev'],['s',id?'Musim':'Season','season'],['n',id?'Berita':'News','news'],['r',t.grpR,'r0']];
   const pick=(i,l,h)=>`<label for="${i}">${l}<select id="${i}">${h}</select></label>`,opt=(v,n,on)=>`<option value="${v}"${on?' selected':''}>${n}</option>`,up=parent(S.scope);
-  return`${up?`<button type="button" class="back" data-a="scope" data-v="${esc(up)}">‹ ${esc(name(up))}</button>`:''}<div class="seg" role="group" aria-label="${t.show}">${G.map(([k,l,m])=>`<button type="button" data-a="lens" data-v="${m}" aria-pressed="${g===k}"${d&&(k==='n'||k==='r')?' disabled':''}>${l}</button>`).join('')}</div>
+  return`<button type="button" class="back${up?'':' home'}" data-a="${up?'scope':'zoom'}" data-v="${up?esc(up):0}">‹ ${esc(name(up||'ID'))}</button><div class="seg" role="group" aria-label="${t.show}">${G.map(([k,l,m])=>`<button type="button" data-a="lens" data-v="${m}" aria-pressed="${g===k}">${l}</button>`).join('')}</div>
   <details class="lay"${LAY?' open':''}><summary><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="m10 2 8 4.5-8 4.5-8-4.5zM2 10.5l8 4.5 8-4.5M2 14l8 4.5 8-4.5"/></svg>${t.opts}</summary><div>${pick('base',t.base,['map','imagery','hybrid','atlas'].map(b=>opt(b,t.bases[b],GL.mode===b)).join(''))}${g==='f'||g==='r'?pick('metric',t.show,(g==='f'?FLOODM:['r0','r1','r2','r3','r4']).map(o).join('')):''}${S.scope==='ID'?pick('mlv',t.lvl,[['province',t.provinces],['regency',t.regencies],['district',t.dists]].map(([l,n])=>opt(l,n,S.lv===l)).join('')):''}<button type="button" class="btn" data-a="png">${t.png}</button></div></details>`;
 }
 let LAY=false;
@@ -48,9 +50,9 @@ function keyHtml(x,M=S.metric,min){
 function stripHtml(){const t=T(),[a,...r]=STORIES;
   return`<section class="strip"><div class="wrap"><div class="lead" data-a="story" data-v="${a.id}"><div class="mw">${['31','81'].map(c=>`<figure>${wheel(c,{dark:1,size:260})}<figcaption>${esc(name(c))}</figcaption></figure>`).join('')}</div><div><h2><button type="button" data-a="story" data-v="${a.id}">${esc(a.title())}</button></h2><p>${esc(a.dek())}</p></div></div><ul>${r.map(s=>`<li><button type="button" data-a="story" data-v="${s.id}"><b>${esc(s.title())}</b><span>${esc(s.dek())}</span></button></li>`).join('')}</ul></div></section>`}
 function dash(){
-  const t=T(),d=noNews();if(d&&!isFlood(S.metric)&&S.metric!=='season')S.metric='ev';
+  const t=T();if(S.scope==='ID'&&S.lv==='district'&&byNews())S.lv='regency';if(GL.want!==S.base)GL.mode=GL.want=S.base;
   main.innerHTML=`<section class="hero"><div class="lens">${lensHtml()}</div><div class="map" id="map"></div></section>
-  <section class="wrap when"><button type="button" class="playb" data-a="play" id="play"${isFlood(S.metric)?'':' disabled'}>${PLAY?t.stop:t.play}</button><div id="ts"></div><div class="key" id="key"></div></section>
+  <section class="wrap when${isFlood(S.metric)?'':' yr'}">${isFlood(S.metric)?'<button type="button" class="playb" data-a="play" id="play"></button>':''}<div id="ts"></div><div class="key" id="key"></div></section>
   <section class="wrap sum"><div><nav class="crumb" aria-label="${t.browse}">${crumb()}</nav><h1>${esc(headline())}</h1><p class="per">${span(S.from,S.to)}</p></div><dl class="kpi">${kpis()}</dl></section>
   <section class="wrap panel"><div class="head"><h2>${esc(t.tl)}</h2><p>${esc(t.tlp)}</p></div><div class="tl" id="tl"></div><div style="margin-top:12px">${famKey()}</div><p class="note">${esc(t.growth)}${S.scope==='ID'?' '+esc(t.sumnote):''}</p></section>
   ${S.scope==='ID'?stripHtml():''}
@@ -62,16 +64,16 @@ function dash(){
 const mapPad=()=>innerWidth<=860?{l:6,r:6,t:S.scope==='ID'?6:50,b:20}:{l:20,r:76,t:70,b:22};
 let LASTK=null; // the last map view, so opening a place flies there
 function mapOn(){const el=$('#map');if(!el)return;const hero=$('.hero');hero.style.setProperty('--top',hero.offsetTop+'px');
-  const pad=mapPad(),x=drawMap(el,{scope:S.scope,lv:S.lv,metric:S.metric,from:S.from,to:S.to,on:S.scope,pad,rp:S.metric==='season'?null:mapRamp(S.metric),sc:seasonCols(),start:!el._k&&LASTK?.W===el.clientWidth&&LASTK?.H===el.clientHeight?LASTK.vb:null});LASTK=el._k;
-  if(!$('.zoom',el)){el.insertAdjacentHTML('beforeend',`<div class="zoom"><button type="button" data-a="zoom" data-v=".6" aria-label="${T().zin}" title="${T().zin}">+</button><input type="range" min="0" max="1" step="any" value="0" aria-label="Zoom"><button type="button" data-a="zoom" data-v="1.67" aria-label="${T().zout}" title="${T().zout}">−</button><button type="button" data-a="zoom" data-v="0" aria-label="${T().zr}" title="${T().zr}">⤢</button></div><div class="scale" aria-hidden="true"></div>`);bindMap(el,setScope)}
+  const pad=mapPad(),sc=mapScope(),on=mapOnCode(),x=drawMap(el,{scope:sc,lv:S.lv,metric:S.metric,from:S.from,to:S.to,on,pad,br:playBr(),rp:S.metric==='season'?null:mapRamp(S.metric),sc:seasonCols(),start:!el._k&&LASTK?.W===el.clientWidth&&LASTK?.H===el.clientHeight?LASTK.vb:null});LASTK=el._k;
+  if(!$('.zoom',el)){el.insertAdjacentHTML('beforeend',`<div class="zoom"><button type="button" data-a="zoom" data-v=".6" aria-label="${T().zin}" title="${T().zin}">+</button><input type="range" min="0" max="1" step="any" value="0" aria-label="Zoom"><button type="button" data-a="zoom" data-v="1.67" aria-label="${T().zout}" title="${T().zout}">−</button><button type="button" data-a="zoom" data-v="0" aria-label="${T().zr}" title="${T().zr}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/></svg></button></div><div class="scale" aria-hidden="true"></div>`);bindMap(el,setScope)}
   $('#key').innerHTML=keyHtml(x);
-  if(x){GL.last=x;drawLive(el,{...x,pad,scope:S.scope,metric:S.metric,from:S.from,to:S.to,on:S.scope})}
+  if(x){GL.last=x;drawLive(el,{...x,pad,scope:sc,metric:S.metric,from:S.from,to:S.to,on})}
   if(el._k&&!el._k.raf)labels(el._k);if(GL.mode==='atlas')tour(el)}
-const tlOn=()=>{const el=$('#tl'),o={scope:S.scope,metric:S.metric,from:S.from,to:S.to,onPick:setPeriod};if(el){drawTimeline(el,o);drawMonths($('#ts'),o)}};
+const tlOn=()=>{const el=$('#tl'),o={scope:S.scope,metric:S.metric,from:S.from,to:S.to,onPick:setPeriod};if(el){drawTimeline(el,o);S.metric==='season'?drawYear($('#ts'),S.scope):drawMonths($('#ts'),o)}playLabel()};
 function paintDash(){mapOn();tlOn();rank();resp();sea();latest()}
 function rank(){
-  const el=$('#rank'),t=T(),m=S.metric==='season'?'ev':S.metric,k=[...kids(S.scope,S.lv)],vs=new Map(k.map(c=>[c,agg(c,m)]));k.sort((a,b)=>(vs.get(b)??-1)-(vs.get(a)??-1));
-  const mx=vs.get(k[0])||1,cut=S.rankAll?k.slice(0,600):k.slice(0,10),on=level(S.scope)==='district'?S.scope:null;if(on&&!cut.includes(on))cut.push(on);
+  const el=$('#rank'),t=T(),m=S.metric==='season'?'ev':S.metric,k=[...kids(mapScope(),S.lv)],vs=new Map(k.map(c=>[c,agg(c,m)]));k.sort((a,b)=>(vs.get(b)??-1)-(vs.get(a)??-1));
+  const mx=vs.get(k[0])||1,cut=S.rankAll?k.slice(0,600):k.slice(0,10),on=level(S.scope)==='district'||mapScope()!==S.scope?mapOnCode():null;if(on&&!cut.includes(on))cut.push(on);
   const col=isFlood(m)?'var(--ev)':m==='news'?'var(--news)':FV(+m[1]),L=level(k[0]);
   el.innerHTML=`<div class="head"><h2>${esc(t.rank(t.m[m]))}</h2></div><table class="rank"><thead><tr><th class="rk"><span class="sr">#</span></th><th>${t[L]}</th><th class="b"><span class="sr">${esc(t.m[m])}</span></th><th class="n">${esc(isResp(m)?'%':t.k_ev&&m==='ev'?(S.lang==='en'?'Events':'Peristiwa'):t.m[m])}</th><th class="n d">${t.change}</th></tr></thead><tbody>${cut.map(c=>{const v=vs.get(c),d=delta(c,m);return`<tr class="${c===on?'on':''}"><td class="rk">${k.indexOf(c)+1}</td><td>${go(c)}${S.scope==='ID'&&S.lv!=='province'?`<small>${esc(name(parent(c)))}</small>`:''}</td><td class="b"><i style="--c:${col};width:${(v||0)/mx*100}%"></i></td><td class="n">${fmt(m,v)}</td><td class="n d">${deltaText(d)}</td></tr>`}).join('')}</tbody></table><div class="acts">${k.length>10?`<button type="button" class="btn more" data-a="${k.length>600?'fulltable':'all'}">${S.rankAll?t.showless:t.showall(nf(k.length))}</button>`:''}<button type="button" class="btn more" data-a="rankcsv">${t.dl}</button></div><p class="note">${S.to<=FLOOD1||!isFlood(m)?`${t.change}: ${span(...prev())}.`:esc(t.partial)+'.'}</p>`;
 }
@@ -183,7 +185,19 @@ function tableBody(){
 function methods(){const t=T();main.innerHTML=`<section class="title"><div class="wrap"><h1>${t.tabs.methods}</h1></div></section><div class="wrap page meth">${METHODS[S.lang].map(([h,b])=>`<section><h2>${h}</h2>${b}</section>`).join('')}<section><h2>${t.src}</h2><ul>${Object.values(SRC).map(([n,u])=>`<li><a href="${u}" target="_blank" rel="noopener noreferrer">${esc(n)}</a></li>`).join('')}<li><a href="https://www.gdeltproject.org/" target="_blank" rel="noopener noreferrer">GDELT Project</a></li><li><a href="https://github.com/cahyadsn/wilayah" target="_blank" rel="noopener noreferrer">cahyadsn/wilayah</a></li></ul></section></div>`}
 
 /* State changes */
-let PLAY=null;const stopPlay=()=>{if(PLAY){clearInterval(PLAY);PLAY=null;const b=$('#play');if(b)b.textContent=T().play}};
+/* Playing walks through the chosen period, by month, or by year when it is long. One colour scale serves the whole run, and the chosen period comes back at the end. */
+let PLAY=null;
+const yearly=()=>Math.min(S.to,FLOOD1)-S.from>=36;
+function playLabel(){const b=$('#play'),t=T();if(!b)return;b.textContent=PLAY?'■ '+span(S.from,S.to):yearly()?t.playy:t.play;PLAY?b.setAttribute('aria-label',t.stop):b.removeAttribute('aria-label')}
+function stopPlay(keep){if(!PLAY)return;clearInterval(PLAY.id);if(!keep)[S.from,S.to]=PLAY.was;PLAY=null;playLabel()}
+function playSteps(){
+  const to=Math.min(S.to,FLOOD1),a=S.from<to?S.from:Math.max(FLOOD0,to-11),out=[];
+  if(yearly())for(let m=to;m-11>=a;m-=12)out.unshift([m-11,m]);else for(let m=a;m<=to;m++)out.push([m,m]);return out;
+}
+function playBr(){
+  if(!PLAY||!isFlood(S.metric))return null;const k=S.scope+S.lv+S.metric;
+  if(PLAY.key!==k){PLAY.key=k;PLAY.br=classes(kids(S.scope,S.lv).flatMap(c=>PLAY.steps.map(([a,b])=>agg(c,S.metric,a,b))))}return PLAY.br;
+}
 const VIEWS={dash,stories,brief,news,compare,table,methods};
 function chrome(){
   const t=T();document.documentElement.lang=S.lang;$('#skip').textContent=t.skip;$('#tabs').setAttribute('aria-label',t.nav);
@@ -211,7 +225,7 @@ async function render(o={}){
   if(o.top)scrollTo(0,0);if(o.focus)main.focus({preventScroll:true});
 }
 const isTop=()=>$('.bar').getBoundingClientRect().top<=0;
-function setScope(c){if(!c)return;stopPlay();if(c===S.scope&&level(c)!=='country')return;S.scope=c;S.rankAll=false;S.news.n=30;const v=['dash','brief','news'].includes(S.view);if(!v)S.view='dash';render({top:!v||scrollY>420})}
+function setScope(c){if(!c||c===S.scope&&level(c)!=='country')return;stopPlay();S.scope=c;S.rankAll=false;S.news.n=30;const v=['dash','brief','news'].includes(S.view);if(!v)S.view='dash';render({top:!v||scrollY>420})}
 function setPeriod(a,b,keep){if(!keep)stopPlay();S.from=a;S.to=b;S.news.n=30;if(S.view==='dash'){chrome();const f=document.activeElement?.dataset?.a==='month'?S.from:null;$('.sum h1').textContent=headline();$('.per').textContent=span(a,b);$('.kpi').innerHTML=kpis();mapOn();tlOn();if(!keep){rank();resp();sea();latest();if(f!=null)$(`[data-a=month][data-v="${f}"]`)?.focus({preventScroll:true});history.replaceState(null,'',toUrl())}}else render({replace:true})}
 const toast=s=>{const e=$('#toast');e.textContent=s;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)};
 const copy=async(s,ok)=>{try{await navigator.clipboard.writeText(s);toast(ok)}catch{toast(T().copyfail)}};
@@ -222,7 +236,7 @@ const A={
   preset:v=>{const[a,b]=v.split('-').map(Number);setPeriod(a,b)},
   month:v=>setPeriod(+v,+v),monthat:v=>{const[c,m]=v.split('|');S.view='dash';S.scope=c;S.from=S.to=+m;S.metric='ev';render({top:1,focus:1})},
   zoom:v=>{if(GL.mode!=='atlas'&&GL.map){if(+v)GL.map.easeTo({zoom:GL.map.getZoom()+(+v<1?1:-1)});else{GL.fit=null;glPaint()}}else zoomBy($('#map'),+v)},all:()=>{S.rankAll=!S.rankAll;rank()},
-  fam:v=>{const m='r'+v,d=noNews();if(d){S.view='news';S.metric=m;render({top:1});return}S.metric=S.metric===m?'ev':m;const y=scrollY;render({replace:true}).then(()=>scrollTo(0,y))},
+  fam:v=>{const m='r'+v;S.metric=S.metric===m?'ev':m;const y=scrollY;render({replace:true}).then(()=>scrollTo(0,y))},
   story:v=>{S.view='stories';S.story=v;render({top:1,focus:1})},
   openstory:v=>{Object.assign(S,STORIES.find(s=>s.id===v).open,{view:'dash',story:null});render({top:1,focus:1})},
   nfam:v=>{const m='r'+v;S.metric=S.metric===m?'ev':m;S.news.n=30;render({replace:true})},
@@ -231,15 +245,17 @@ const A={
   page:v=>{S.table.page+=+v;tableBody();$('#tb').scrollIntoView({block:'start'})},
   csv:async()=>{const{csvCell}=await import('./explorer-utils.mjs?v='+VER);copy(['code,name,within,from,to,flood_events,flood_days,cumulative_area_km2,largest_share_covered,news_reports',...tableRows().map(o=>[o.c,rawName(o.c),parent(o.c)==='ID'?'Indonesia':rawName(parent(o.c)),mIso(S.from),mIso(S.to),o.ev,o.days,Math.round(o.area*10)/10,Math.round(o.cov*1e5)/1e5,o.news].map(csvCell).join(','))].join('\n'),T().csvd)},
   dl:()=>saveCsv(tableRows().map(o=>o.c),S.table.lv==='district'?'district-'+S.table.prov:S.table.lv),
-  rankcsv:()=>saveCsv(kids(S.scope,S.lv),S.scope==='ID'?S.lv:S.scope),
+  rankcsv:()=>saveCsv(kids(mapScope(),S.lv),S.scope==='ID'?S.lv:mapScope()),
   fulltable:()=>{Object.assign(S.table,{lv:'district',page:0,q:''});S.view='table';render({top:1,focus:1})},
   png:()=>saveMap().catch(e=>{console.error(e);toast(T().pngfail)}),
-  play:()=>{if(PLAY)return stopPlay();let m=S.to-S.from>11?289:S.from;if(m>=FLOOD1)m=FLOOD1-11;setPeriod(m,m,1);PLAY=setInterval(()=>{if(!$('#tl')||S.from>=FLOOD1){stopPlay();if($('#tl'))setPeriod(S.from,S.to);return}setPeriod(S.from+1,S.from+1,1)},900);$('#play').textContent=T().stop}
+  play:()=>{
+    if(PLAY){const p=[S.from,S.to];stopPlay(1);return setPeriod(...p)}
+    const steps=playSteps(),slow=yearly();let i=0;PLAY={steps,was:[S.from,S.to],id:setInterval(()=>{if(!$('#tl'))return stopPlay();if(++i<steps.length)setPeriod(...steps[i],1);else setPeriod(...PLAY.was)},slow?1100:900)};setPeriod(...steps[0],1)}
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){e.preventDefault();const wasPlay=PLAY;A[b.dataset.a](b.dataset.v);if(b.dataset.a==='play'&&wasPlay)setPeriod(S.from,S.to)}if(!e.target.closest('.find'))hits([])});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled){e.preventDefault();A[b.dataset.a](b.dataset.v)}if(!e.target.closest('.find'))hits([])});
 document.addEventListener('change',e=>{const i=e.target.id,v=e.target.value;
   if(i==='metric'){stopPlay();S.metric=v;render({replace:true}).then(()=>$('#metric')?.focus({preventScroll:true}))}
-  else if(i==='base'){GL.mode=v;mapOn()}
+  else if(i==='base'){S.base=GL.want=GL.mode=v;try{localStorage.setItem('fx-base',v)}catch{}history.replaceState(null,'',toUrl());mapOn()}
   else if(i==='mlv'){S.lv=v;S.pinLv=true;S.rankAll=false;render({replace:true}).then(()=>$('#mlv')?.focus({preventScroll:true}))}
   else if(i==='from'||i==='to'){const m=isoM(v);if(m==null||m<FLOOD0||m>=NM)return void chrome();let a=i==='from'?m:S.from,b=i==='to'?m:S.to;if(a>b)i==='from'?b=a:a=b;setPeriod(a,b)}
   else if(i==='bp'||i==='np')setScope(v);else if(i==='nf'){S.metric=v===''?'ev':'r'+v;S.news.n=30;render({replace:true})}
@@ -273,4 +289,5 @@ let rz,rw=innerWidth,rh=innerHeight;addEventListener('resize',()=>{if(innerWidth
 function setLang(){const q=new URLSearchParams(location.search).get('lang');let l=q;if(!l&&!location.hash)try{l=localStorage.getItem('fx-lang')}catch{}S.lang=l==='en'?'en':'id'}
 (async()=>{setLang();$('#load').textContent=T().loading;
   try{await loadBase()}catch(e){console.error(e);$('#load').textContent=T().loadfail;return}
-  readHash()||readOldLink(new URLSearchParams(location.search));await render({replace:true});document.documentElement.dataset.state='ready'})();
+  if(!readHash()&&!readOldLink(new URLSearchParams(location.search)))try{const b=localStorage.getItem('fx-base');if(BASES[b])S.base=b}catch{}
+  await render({replace:true});document.documentElement.dataset.state='ready'})();

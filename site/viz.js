@@ -45,7 +45,7 @@ function drawMap(el,o){
   if(!K||K.svg.parentNode!==el){el.innerHTML='<svg role="group"><g class="gx" aria-hidden="true"></g><g class="cx"></g><g class="fx"></g><g class="hi" aria-hidden="true"></g><g class="tx" aria-hidden="true"></g></svg>';K=el._k={svg:$('svg',el),vb:o.start}}
   const val=c=>{if(o.metric==='season'){const s=season(c);return s&&s.clear?s.mid:null}return agg(c,o.metric,o.from,o.to)};
   const vals=new Map(fs.map(f=>[f.properties.code,val(f.properties.code)]));
-  const br=o.metric==='season'?[]:classes([...vals.values()]),SC=o.sc||SCOL,rp=o.metric==='season'?SC:o.rp||rampFor(o.metric);
+  const br=o.metric==='season'?[]:o.br||classes([...vals.values()]),SC=o.sc||SCOL,rp=o.metric==='season'?SC:o.rp||rampFor(o.metric);
   const pick=v=>o.metric==='season'?(v==null?null:SC[sGroup(v)]):!v?null:rp[br.length?Math.round(clsOf(v,br)*5/Math.max(1,br.length)):5];
   K.svg.setAttribute('aria-label',`${name(o.scope)}, ${o.metric==='season'?T().seasonLens:T().m[o.metric]}`);
   if(K.key!==key){
@@ -88,10 +88,12 @@ function labels(K){
 const GRID=(()=>{let h='';for(let x=90;x<=150;x+=5)h+=`<path d="M${x} -20V25"/>`;for(let y=-20;y<=25;y+=5)h+=`<path d="M85 ${y}H155"${y?'':' class="eq"'}/>`;return h})();
 const SEAS=[[101.5,9.2,'Indian Ocean','Samudra Hindia'],[110.6,5.1,'Java Sea','Laut Jawa'],[127.6,5.6,'Banda Sea','Laut Banda'],[134.6,-4,'Pacific Ocean','Samudra Pasifik'],[135.2,9.6,'Arafura Sea','Laut Arafura'],[107,-3.4,'Natuna Sea','Laut Natuna'],[121.6,-3.3,'Sulawesi Sea','Laut Sulawesi']];
 const ZMAX=14;
+/* Away from its opening view, the map offers a way back. */
+const moved=(el,b)=>el.closest('.hero')?.classList.toggle('in',b);
 const zoomed=K=>K.vb[2]<K.home[2]*.995;
 function setView(K,v){
   K.vb=v;K.svg.setAttribute('viewBox',v.map(x=>+x.toFixed(4)).join(' '));
-  const el=K.svg.parentNode,r=el?.querySelector('.zoom input');el?.classList.toggle('in',zoomed(K));if(r)r.value=Math.log(K.home[2]/v[2])/Math.log(ZMAX);
+  const el=K.svg.parentNode,r=el?.querySelector('.zoom input');if(!el||el.classList.contains('live'))return;el.classList.toggle('in',zoomed(K));moved(el,zoomed(K));if(r)r.value=Math.log(K.home[2]/v[2])/Math.log(ZMAX);
 }
 /* The view for a new width, keeping the point at (fx,fy) still. Zooming all the way out returns to the opening view. */
 function viewAt(K,nw,fx=.5,fy=.5){
@@ -156,10 +158,10 @@ function bindMap(el,onPick){
 }
 const seasonText=c=>{const s=season(c),t=T();return!s?t.seasonFew:!s.clear?t.seasonNone:`${winLab(s.start)}, ${pct(s.share)}`};
 /* Small columns for the hover card. */
-const tipBars=(a,l,r,hot)=>{const mx=Math.max(...a);if(!mx)return'';const w=220/a.length;return`<svg viewBox="0 0 220 44" width="220" height="44" aria-hidden="true">${a.map((v,i)=>`<rect class="${hot(i)?'h':''}" x="${(i*w).toFixed(1)}" y="${(44-Math.max(1,v/mx*43)).toFixed(1)}" width="${(w-1.5).toFixed(1)}" height="44"/>`).join('')}</svg><div class="ax"><em>${l}</em><em>${r}</em></div>`};
+const tipBars=(a,l,r,hot)=>{const mx=Math.max(...a);if(!mx)return'';const w=220/a.length;return`<svg viewBox="0 0 220 44" width="220" height="44" preserveAspectRatio="none" aria-hidden="true">${a.map((v,i)=>`<rect class="${hot(i)?'h':''}" x="${(i*w).toFixed(1)}" y="${(44-Math.max(1,v/mx*43)).toFixed(1)}" width="${(w-1.5).toFixed(1)}" height="44"/>`).join('')}</svg><div class="ax"><em>${l}</em><em>${r}</em></div>`};
 function mapTip(o,c){
   const t=T();
-  if(o.metric==='season'){const s=season(c);return`<b>${esc(name(c))}</b><strong class="w">${esc(seasonText(c))}</strong>`+(s?tipBars(s.p,mon(0),mon(11),()=>true):'')}
+  if(o.metric==='season'){const s=season(c);return`<b>${esc(name(c))}</b><strong class="w">${esc(seasonText(c))}</strong>`+(s?tipBars(s.p,MON()[0],MON()[11],()=>true):'')}
   const v=agg(c,o.metric,o.from,o.to),r=[];
   if(o.metric!=='ev')r.push([t.m.ev,fmt('ev',agg(c,'ev',o.from,o.to))]);
   if(o.metric!=='news'&&level(c)!=='district')r.push([t.m.news,fmt('news',agg(c,'news',o.from,o.to))]);
@@ -171,7 +173,7 @@ function tapCard(el,c){
   $('.tapcard',el)?.remove();const live=el.classList.contains('live'),mark=c=>live?glHot(c||''):setHot(el._k,c);mark(c);if(!c)return;
   if(live){const f=GL.o.fs.find(f=>f.properties.code===c)||DB.geoP.features.find(f=>f.properties.code===c),[x,y]=geom(f).mid;GL.map.easeTo({center:[x,-y],offset:[0,-el.clientHeight*.27],duration:calm()?0:400})}
   el.insertAdjacentHTML('beforeend',`<div class="tapcard">${mapTip(el._k.o,c)}<button type="button" class="x" aria-label="${T().close}">×</button>${c===S.scope?'':`<button type="button" class="btn solid" data-a="scope" data-v="${esc(c)}">${esc(T().open(name(c)))}</button>`}</div>`);
-  $('.tapcard .x',el).onclick=()=>{$('.tapcard',el).remove();mark(null)};
+  const go=$('.tapcard .btn',el);if(go)go.onclick=()=>{GL.stay=live};$('.tapcard .x',el).onclick=()=>{$('.tapcard',el).remove();mark(null)};
 }
 /* On opening, the map pulls back from Java and picks out three places, until someone touches anything. */
 let TOURED=false;
@@ -179,8 +181,8 @@ function tour(el){
   if(TOURED)return;TOURED=true;const K=el._k,live=GL.mode!=='atlas'&&GL.styled,m=GL.map;if(!K||calm()||document.hidden||S.scope!=='ID'||scrollY>40)return;
   const ac=new AbortController(),q={signal:ac.signal,passive:true},hot=c=>live?glHot(c||''):setHot(K,c);let tm;
   const stop=()=>{clearTimeout(tm);ac.abort();hideTip();hot(null)};
-  el.addEventListener('pointermove',stop,q);for(const n of['pointerdown','wheel','keydown','scroll'])addEventListener(n,stop,q);
-  if(live){const h=m.cameraForBounds(HOMEBOX,{padding:GL.pad});m.jumpTo({center:[110,-6.8],zoom:h.zoom+1.4});m.easeTo({...h,duration:1700})}
+  el.addEventListener('pointermove',stop,q);for(const n of['pointerdown','wheel','keydown','scroll','focusin','input'])addEventListener(n,stop,q);
+  if(live){const h=m.cameraForBounds(HOMEBOX,{padding:GL.pad});GL.quiet=true;m.jumpTo({center:[110,-6.8],zoom:h.zoom+1.4});GL.quiet=false;m.easeTo({...h,duration:1700})}
   else{const w=K.home[2]*.42,h=K.home[3]*.42;setView(K,[107-w*.4,6.6-h*.55,w,h]);moveTo(K,K.home,false,1700)}
   const by=[...K.fs].sort((a,b)=>(K.vals.get(b.properties.code)||0)-(K.vals.get(a.properties.code)||0)),pick=[];
   for(const f of by){const m=geom(f).mid;if(pick.length<3&&pick.every(p=>Math.hypot(geom(p).mid[0]-m[0],geom(p).mid[1]-m[1])>8))pick.push(f)}
@@ -223,6 +225,12 @@ function drawTimeline(el,o){
 }
 
 /* The months under the map: one row of columns for whatever the map shows. */
+/* The usual year: each month's share of the flood records, in the season colours of the map. */
+function drawYear(el,c){
+  const s=season(c),t=T();if(!s){el.innerHTML=`<p class="empty">${t.seasonFew}</p>`;return}
+  const W=el.clientWidth,H=el.clientHeight,bw=W/12,mx=Math.max(...s.p),bot=H-18,col=seasonCols(),all=W>520;
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(name(c))}: ${esc(seasonText(c))}">${s.p.map((v,i)=>{const h=Math.max(1,v/mx*(bot-16)),x=(i+.5)*bw;return`<rect x="${(i*bw+2).toFixed(1)}" y="${(bot-h).toFixed(1)}" width="${(bw-4).toFixed(1)}" height="${h.toFixed(1)}" fill="${col[sGroup(i)]}"/><text x="${x}" y="${H-4}" text-anchor="middle">${MON()[i]}</text>${all||v===mx?`<text class="v" x="${x}" y="${(bot-h-4).toFixed(1)}" text-anchor="middle">${pct(v)}</text>`:''}`}).join('')}</svg>`;
+}
 function drawMonths(el,o){
   const W=el.clientWidth,H=el.clientHeight||62,mob=W<560,c=o.scope,rc=level(c)==='district'?parent(c):c,k=isResp(o.metric)?+o.metric[1]:null,fl=k==null&&o.metric!=='news',t=T();
   const fm=!fl?o.metric:isFlood(o.metric)&&!(o.metric==='days'&&c==='ID')?o.metric:'ev',rs=series(rc),A=k!=null?Array.from({length:NM},(_,m)=>FAMS[k].reduce((a,i)=>a+rs.resp[i][m],0)):series(fl?c:rc)[fm];
