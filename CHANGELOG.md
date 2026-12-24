@@ -13,6 +13,8 @@ application changes.
 
 ### Added
 
+- Timelines now reach back to 2000 when the chosen period starts before the years they usually show.
+- Full-screen map with the headline, key figures, legend and a draggable month timeline on top of it.
 - New interface: map with season, news and response views, five guided stories, rule-based analysis, news archive, comparison, data table and methods, in Indonesian and English.
 - Map image download, and CSV download for any ranking or table.
 - `scripts/build_atlas_assets.py` packs the release into compact page files, and CI fails when they fall out of step.

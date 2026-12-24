@@ -34,7 +34,7 @@ const crumb=()=>{const a=[];let c=S.scope;while(c){a.unshift(c);c=parent(c)}retu
 function lensHtml(){
   const t=T(),d=noNews(),g=S.metric==='season'?'s':isFlood(S.metric)?'f':S.metric==='news'?'n':'r',o=m=>`<option value="${m}"${m===S.metric?' selected':''}>${esc(t.m[m])}</option>`;
   const id=S.lang!=='en',G=[['f',t.grpF,'ev'],['s',id?'Musim':'Season','season'],['n',id?'Berita':'News','news'],['r',t.grpR,'r0']];
-  return`<div class="seg" role="group" aria-label="${t.show}">${G.map(([k,l,m])=>`<button type="button" data-a="lens" data-v="${m}" aria-pressed="${g===k}"${d&&(k==='n'||k==='r')?' disabled':''}>${l}</button>`).join('')}</div>${g==='f'||g==='r'?`<label class="sr" for="metric">${t.show}</label><select id="metric">${(g==='f'?FLOODM:['r0','r1','r2','r3','r4']).map(o).join('')}</select>`:''}${S.scope==='ID'?`<label class="sr" for="mlv">${t.lvl}</label><select id="mlv">${[['province',t.provinces],['regency',t.regencies],['district',t.dists]].map(([l,n])=>`<option value="${l}"${S.lv===l?' selected':''}>${n}</option>`).join('')}</select>`:''}<label class="sr" for="base">${t.base}</label><select id="base">${['atlas','map','imagery','hybrid'].map(b=>`<option value="${b}"${GL.mode===b?' selected':''}>${t.bases[b]}</option>`).join('')}</select>${g==='f'?`<button type="button" class="playb" data-a="play" id="play">${PLAY?t.stop:t.play}</button>`:''}`;
+  return`<div class="seg" role="group" aria-label="${t.show}">${G.map(([k,l,m])=>`<button type="button" data-a="lens" data-v="${m}" aria-pressed="${g===k}"${d&&(k==='n'||k==='r')?' disabled':''}>${l}</button>`).join('')}</div>${g==='f'||g==='r'?`<label class="sr" for="metric">${t.show}</label><select id="metric">${(g==='f'?FLOODM:['r0','r1','r2','r3','r4']).map(o).join('')}</select>`:''}${S.scope==='ID'?`<label class="sr" for="mlv">${t.lvl}</label><select id="mlv">${[['province',t.provinces],['regency',t.regencies],['district',t.dists]].map(([l,n])=>`<option value="${l}"${S.lv===l?' selected':''}>${n}</option>`).join('')}</select>`:''}<label class="sr" for="base">${t.base}</label><select id="base">${['atlas','map','imagery','hybrid'].map(b=>`<option value="${b}"${GL.mode===b?' selected':''}>${t.bases[b]}</option>`).join('')}</select>`;
 }
 const shortFmt=(m,v)=>m==='area'?nf(v,{notation:'compact',maximumFractionDigits:1}):fmt(m,v);
 function keyHtml(x,M=S.metric,min){
@@ -46,20 +46,24 @@ function stripHtml(){const t=T(),[a,...r]=STORIES;
   return`<section class="strip"><div class="wrap"><div class="lead" data-a="story" data-v="${a.id}"><div class="mw">${['31','81'].map(c=>`<figure>${wheel(c,{dark:1,size:260})}<figcaption>${esc(name(c))}</figcaption></figure>`).join('')}</div><div><h2><button type="button" data-a="story" data-v="${a.id}">${esc(a.title())}</button></h2><p>${esc(a.dek())}</p></div></div><ul>${r.map(s=>`<li><button type="button" data-a="story" data-v="${s.id}"><b>${esc(s.title())}</b><span>${esc(s.dek())}</span></button></li>`).join('')}</ul></div></section>`}
 function dash(){
   const t=T(),d=noNews();if(d&&!isFlood(S.metric)&&S.metric!=='season')S.metric='ev';
-  main.innerHTML=`<section class="hero"><div class="wrap hero-in"><nav class="crumb" aria-label="${t.browse}">${crumb()}</nav><div class="say"><h1>${esc(headline())}</h1><p class="per">${span(S.from,S.to)}</p><dl class="kpi">${kpis()}</dl></div>
-  <div class="mapside"><div class="lens">${lensHtml()}</div><div class="map" id="map"></div></div></div></section>
+  main.innerHTML=`<section class="hero${S.scope==='ID'?' nat':''}"><div class="say"><nav class="crumb" aria-label="${t.browse}">${crumb()}</nav><h1>${esc(headline())}</h1><p class="per">${span(S.from,S.to)}</p></div>
+  <div class="lens">${lensHtml()}</div><div class="map" id="map"></div>
+  <div class="dock"><dl class="kpi">${kpis()}</dl><div class="key" id="key"></div><div class="when"><button type="button" class="playb" data-a="play" id="play"${isFlood(S.metric)?'':' disabled'}>${PLAY?t.stop:t.play}</button><div id="ts"></div></div></div></section>
   <section class="wrap panel"><div class="head"><h2>${esc(t.tl)}</h2><p>${esc(t.tlp)}</p></div><div class="tl" id="tl"></div><div style="margin-top:12px">${famKey()}</div><p class="note">${esc(t.growth)}${S.scope==='ID'?' '+esc(t.sumnote):''}</p></section>
   ${S.scope==='ID'?stripHtml():''}
   <div class="wrap cols"><section id="rank"></section><section id="resp"></section></div>
   <div class="wrap cols"><section id="sea"></section><section id="lat"></section></div>`;
   paintDash();
 }
-function mapOn(){const el=$('#map');if(!el)return;let x=drawMap(el,{scope:S.scope,lv:S.lv,metric:S.metric,from:S.from,to:S.to,on:S.scope});
-  if(!$('.zoom',el)){el.insertAdjacentHTML('beforeend',`<div class="zoom"><button type="button" data-a="zoom" data-v=".6" aria-label="${T().zin}">+</button><button type="button" data-a="zoom" data-v="1.67" aria-label="${T().zout}">−</button><button type="button" data-a="zoom" data-v="0" aria-label="${T().zr}">⤢</button><button type="button" data-a="png" aria-label="${T().png}" title="${T().png}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M3 16h14"/></svg></button></div><div class="key" id="key"></div><div class="scale" aria-hidden="true"></div>`);bindMap(el,setScope)}
-  if(x){if(GL.mode==='map'&&S.metric!=='season')x={...x,rp:rampLight(S.metric)};GL.last=x;drawLive(el,{...x,scope:S.scope,metric:S.metric,from:S.from,to:S.to,on:S.scope})}
+/* The map runs under the headline and the dock. These margins keep the places themselves in the clear. */
+const mapPad=()=>{if(innerWidth<=860)return{l:6,r:6,t:6,b:6};const b=$('.dock').offsetHeight+10;return S.scope==='ID'?{l:16,r:16,t:14,b}:{l:Math.min(360,innerWidth*.3),r:76,t:72,b}};
+function mapOn(){const el=$('#map');if(!el)return;const hero=$('.hero');hero.style.setProperty('--top',hero.offsetTop+'px');const old=$('#key').innerHTML;if(!old)$('#key').innerHTML=keyHtml({br:[1,2,3,4,5],rp:RAMP.flood});hero.style.setProperty('--dock',$('.dock').offsetHeight+'px');
+  const pad=mapPad();let x=drawMap(el,{scope:S.scope,lv:S.lv,metric:S.metric,from:S.from,to:S.to,on:S.scope,pad});
+  if(!$('.zoom',el)){el.insertAdjacentHTML('beforeend',`<div class="zoom"><button type="button" data-a="zoom" data-v=".6" aria-label="${T().zin}">+</button><button type="button" data-a="zoom" data-v="1.67" aria-label="${T().zout}">−</button><button type="button" data-a="zoom" data-v="0" aria-label="${T().zr}">⤢</button><button type="button" data-a="png" aria-label="${T().png}" title="${T().png}"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M3 16h14"/></svg></button></div><div class="scale" aria-hidden="true"></div>`);bindMap(el,setScope)}
+  if(x){if(GL.mode==='map'&&S.metric!=='season')x={...x,rp:rampLight(S.metric)};GL.last=x;drawLive(el,{...x,pad,scope:S.scope,metric:S.metric,from:S.from,to:S.to,on:S.scope})}
   $('#key').innerHTML=keyHtml(x);if(el._k)labels(el._k)}
-const tlOn=()=>{const el=$('#tl');if(el)drawTimeline(el,{scope:S.scope,metric:S.metric,from:S.from,to:S.to,onPick:setPeriod})};
-function paintDash(){mapOn();tlOn();rank();resp();sea();latest()}
+const tlOn=()=>{const el=$('#tl'),o={scope:S.scope,metric:S.metric,from:S.from,to:S.to,onPick:setPeriod};if(el){drawTimeline(el,o);drawMonths($('#ts'),o)}};
+function paintDash(){tlOn();mapOn();rank();resp();sea();latest()}
 function rank(){
   const el=$('#rank'),t=T(),m=S.metric==='season'?'ev':S.metric,k=[...kids(S.scope,S.lv)],vs=new Map(k.map(c=>[c,agg(c,m)]));k.sort((a,b)=>(vs.get(b)??-1)-(vs.get(a)??-1));
   const mx=vs.get(k[0])||1,cut=S.rankAll?k.slice(0,600):k.slice(0,10),on=level(S.scope)==='district'?S.scope:null;if(on&&!cut.includes(on))cut.push(on);
@@ -253,7 +257,8 @@ const pickHit=c=>{$('#q').value='';hits([]);setScope(c)};
 $('#q').onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(H.length){hi=(hi+(e.key==='ArrowDown'?1:-1)+H.length)%H.length;mark()}}else if(e.key==='Enter'&&H[hi])pickHit(H[hi]);else if(e.key==='Escape')hits([])};
 $('#hits').onclick=e=>{const c=e.target.closest('li')?.dataset.c;if(c)pickHit(c)};
 addEventListener('popstate',()=>{stopPlay();setLang();readHash();render({replace:true})});
-let rz,rw=innerWidth;addEventListener('resize',()=>{if(innerWidth===rw)return;rw=innerWidth;clearTimeout(rz);rz=setTimeout(()=>{if(S.view==='dash'){mapOn();tlOn()}else if(S.view==='stories'&&S.story)stories.show?.();else if(['compare','brief','stories'].includes(S.view))VIEWS[S.view]()},150)});
+/* Phones change height as their toolbars slide away, so only wide screens react to it. */
+let rz,rw=innerWidth,rh=innerHeight;addEventListener('resize',()=>{if(innerWidth===rw&&(innerHeight===rh||innerWidth<=860||S.view!=='dash'))return;rw=innerWidth;rh=innerHeight;clearTimeout(rz);rz=setTimeout(()=>{if(S.view==='dash'){mapOn();tlOn()}else if(S.view==='stories'&&S.story)stories.show?.();else if(['compare','brief','stories'].includes(S.view))VIEWS[S.view]()},150)});
 /* An address that names a language wins over the saved choice. */
 function setLang(){const q=new URLSearchParams(location.search).get('lang');let l=q;if(!l&&!location.hash)try{l=localStorage.getItem('fx-lang')}catch{}S.lang=l==='en'?'en':'id'}
 (async()=>{setLang();$('#load').textContent=T().loading;
