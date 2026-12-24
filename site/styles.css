@@ -200,7 +200,7 @@ h3{font-size:15px;font-weight:700;margin-top:24px}
 .map .fx{transition:opacity .16s}.map svg.hot .fx{opacity:.5}
 .map .hi path{stroke:var(--hot);stroke-width:3;stroke-linejoin:round;pointer-events:none}.map .hi{filter:drop-shadow(0 0 5px #03101f80)}
 .map.drag>svg,.map.drag path{cursor:grabbing}
-.map>.gl{position:absolute;inset:0;z-index:1;font:inherit;color:#14202e;opacity:0;transition:opacity .35s}.map.live>.gl{opacity:1}.map.live>svg,.map.live .scale{visibility:hidden}
+.map>.gl{position:absolute;inset:0;z-index:1;font:inherit;color:#14202e;opacity:0;transition:opacity .35s}.map.live>.gl{opacity:1}.map.live>svg{opacity:0}.map.live .scale{visibility:hidden}
 .gl .maplibregl-canvas-container{cursor:grab}.gl .maplibregl-canvas-container:active{cursor:grabbing}.gl .maplibregl-ctrl-attrib{font-size:11px;max-width:min(460px,70vw)}
 .scale{position:absolute;right:16px;bottom:14px;font-size:12.5px;color:var(--mute);text-align:right}.scale i{display:block;border:1px solid var(--mute);border-top:0;height:5px;margin:0 0 3px auto}
 .lens{position:absolute;z-index:4;top:14px;left:16px;right:76px;display:flex;gap:10px;align-items:flex-start;pointer-events:none}.lens>*{pointer-events:auto}

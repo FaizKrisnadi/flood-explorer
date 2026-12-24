@@ -143,8 +143,12 @@ function bindMap(el,onPick){
     const fs=el._k.fs,me=geom(fs.find(f=>f.properties.code===c)).mid;let best=null,bs=1e9;
     for(const f of fs){const m=geom(f).mid,dx=m[0]-me[0],dy=m[1]-me[1],al=dx*k[0]+dy*k[1],off=Math.abs(dx*k[1])+Math.abs(dy*k[0]);if(al>1e-6&&al+2*off<bs){bs=al+2*off;best=f}}
     if(best){e.target.tabIndex=-1;const n=$(`[data-c="${best.properties.code}"]`,el);n.tabIndex=0;n.focus()}});
-  el.addEventListener('focusin',e=>{const c=e.target.dataset?.c;if(c&&e.target.matches(':focus-visible')){const r=e.target.getBoundingClientRect();setHot(el._k,c);showTip(mapTip(el._k.o,c),r.left+r.width/2,r.top)}});
-  const off=()=>{hideTip();setHot(el._k,null)};el.addEventListener('focusout',off);
+  el.addEventListener('focusin',e=>{const c=e.target.dataset?.c;if(c&&e.target.matches(':focus-visible')){
+    /* The drawn places stay in reach of the keyboard under the live map, which shows where the focus is. */
+    if(el.classList.contains('live')){const[x,y]=geom(el._k.fs.find(f=>f.properties.code===c)).mid,b=el.getBoundingClientRect(),q=GL.map.project([x,-y]);glHot(c);
+      if(q.x<0||q.y<0||q.x>b.width||q.y>b.height){GL.map.panTo([x,-y],{duration:0});Object.assign(q,GL.map.project([x,-y]))}showTip(mapTip(GL.o,c),b.left+q.x,b.top+q.y);return}
+    const r=e.target.getBoundingClientRect();setHot(el._k,c);showTip(mapTip(el._k.o,c),r.left+r.width/2,r.top)}});
+  const off=()=>{hideTip();if(el.classList.contains('live'))glHot('');else setHot(el._k,null)};el.addEventListener('focusout',off);
   el.addEventListener('pointermove',e=>{const c=e.target.dataset?.c;if(el.classList.contains('live'))return;if(c&&!d?.m&&e.pointerType!=='touch'){setHot(el._k,c);showTip(mapTip(el._k.o,c),e.clientX,e.clientY)}else if(!d)off()});
   el.addEventListener('pointerleave',off);
   el.addEventListener('input',e=>{if(!e.target.closest('.zoom'))return;const z=+e.target.value;if(el.classList.contains('live'))liveZoom(z);else moveTo(el._k,viewAt(el._k,el._k.home[2]/ZMAX**z),true)});
