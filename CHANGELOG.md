@@ -13,6 +13,7 @@ application changes.
 
 ### Added
 
+- New link preview picture, as a PNG so messaging and social apps can show it.
 - Timelines now reach back to 2000 when the chosen period starts before the years they usually show.
 - Full-screen map with the headline, key figures, legend and a draggable month timeline on top of it.
 - New interface: map with season, news and response views, five guided stories, rule-based analysis, news archive, comparison, data table and methods, in Indonesian and English.
