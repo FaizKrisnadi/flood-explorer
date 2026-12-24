@@ -6,7 +6,7 @@ const safeUrl=u=>/^https?:\/\//i.test(u)?esc(u):'#';
 const NM=324,FLOOD0=3,FLOOD1=312,FLOODX=313,NEWS0=181; // month index 0 = Jan 2000; 312 = Jan 2026; 313 is a partial month
 const FAMS=[[0],[1,2],[4,5,6,7],[3],[8,9]],FCOL=['#cf3a3f','#008c84','#7452c4','#bd8000','#b03a86'],MIN_CODED=20;
 const FLOODM=['ev','days','area','cov'],isFlood=m=>FLOODM.includes(m),isResp=m=>/^r\d$/.test(m);
-const VER='20261224'; // change with every release so browsers fetch the new files
+const VER='20261225'; // change with every release so browsers fetch the new files
 const S={view:'dash',lang:'id',scope:'ID',lv:'province',metric:'ev',from:301,to:312,cmp:['31','32','33.21','11'],story:null,rankAll:false,news:{q:'',n:30},table:{lv:'province',q:'',sort:'ev',dir:-1,page:0,prov:'32'}};
 const T=()=>TEXT[S.lang];
 const DB={manifest:null,core:null,geoP:null,geoR:null,geoD:{},dist:{},news:{},latest:null,stories:null,dnames:null};

@@ -19,17 +19,17 @@ async function atlasImage(svg,w,h){
   try{return await loadImage(u)}finally{URL.revokeObjectURL(u)}
 }
 async function saveMap(){
-  const el=$('#map'),svg=$(':scope>svg',el),w=svg.clientWidth,full=svg.clientHeight,h=full-(innerWidth>860?$('.dock').offsetHeight:0),k=2,top=74,low=86,live=GL.mode!=='atlas'&&GL.map&&GL.styled,t=T();
+  const el=$('#map'),svg=$(':scope>svg',el),w=svg.clientWidth,full=svg.clientHeight,h=full,k=2,top=74,low=86,live=GL.mode!=='atlas'&&GL.map&&GL.styled,t=T(),css=getComputedStyle(document.documentElement),V=n=>css.getPropertyValue('--'+n).trim();
   const img=live?GL.map.getCanvas():await atlasImage(svg,w*k,full*k);
   const cv=Object.assign(document.createElement('canvas'),{width:w*k,height:(h+top+low)*k}),g=cv.getContext('2d'),F='"Plus Jakarta Sans",sans-serif';
-  g.scale(k,k);g.fillStyle='#0b2a4a';g.fillRect(0,0,w,h+top+low);g.fillStyle='#0e3357';g.fillRect(0,top,w,h);g.drawImage(img,0,0,img.width,img.height*h/full,0,top,w,h);
-  const put=(s,x,y,f,c='#fff')=>{g.font=f+' '+F;g.fillStyle=c;g.fillText(s,x,y,w-x-16)};
+  g.scale(k,k);g.fillStyle=V('card');g.fillRect(0,0,w,h+top+low);g.fillStyle=V('water');g.fillRect(0,top,w,h);g.drawImage(img,0,0,img.width,img.height*h/full,0,top,w,h);
+  const put=(s,x,y,f,c=V('ink'))=>{g.font=f+' '+F;g.fillStyle=c;g.fillText(s,x,y,w-x-16)};
   const what=S.metric==='season'?t.seasonLens:t.m[S.metric];
-  put(`${name(S.scope)}: ${what.toLowerCase()}`,18,33,'700 20px');put(S.metric==='season'?t.seasonKey:span(S.from,S.to),18,56,'500 13px','#b9cadb');
-  let x=18;const y=top+h+16,chip=(c,s,wd,dash)=>{g.fillStyle=c;g.fillRect(x,y,wd,11);if(dash){g.strokeStyle='#4f7aa3';g.strokeRect(x+.5,y+.5,wd-1,10)}g.font='500 11.5px '+F;g.fillStyle='#d4e0ec'};
-  if(S.metric==='season')for(const[i,n]of[...t.seasons,t.seasonNone].entries()){chip(SCOL[i]||'#123c63',n,12,i>3);g.fillText(n,x+17,y+10);x+=g.measureText(n).width+34}
-  else{const{br,rp}=GL.last,n=br.length+1,wd=Math.min(58,(w-150)/n);for(let i=0;i<n;i++){chip(rp[br.length?Math.round(i*5/br.length):5],'',wd);if(i<n-1){g.textAlign='center';g.fillText(shortFmt(S.metric,br[i]),x+wd,y+25);g.textAlign='left'}x+=wd}x+=22;chip('#123c63','',24,1);g.fillText(isResp(S.metric)?t.few:t.nodata,x+31,y+10)}
-  put(`${t.src}: Groundsource, GDELT, cahyadsn/wilayah`+(live?'. '+glCredit():''),18,y+44,'400 11.5px','#b9cadb');put('flood.faizkrisnadi.com',18,y+61,'600 11.5px','#b9cadb');
+  put(`${name(S.scope)}: ${what.toLowerCase()}`,18,33,'700 20px');put(S.metric==='season'?t.seasonKey:span(S.from,S.to),18,56,'500 13px',V('mute'));
+  let x=18;const y=top+h+16,chip=(c,s,wd,dash)=>{g.fillStyle=c;g.fillRect(x,y,wd,11);if(dash){g.strokeStyle=V('mute');g.strokeRect(x+.5,y+.5,wd-1,10)}g.font='500 11.5px '+F;g.fillStyle=V('soft-ink')};
+  if(S.metric==='season')for(const[i,n]of[...t.seasons,t.seasonNone].entries()){chip(seasonCols()[i]||V('land'),n,12,i>3);g.fillText(n,x+17,y+10);x+=g.measureText(n).width+34}
+  else{const{br,rp}=GL.last,n=br.length+1,wd=Math.min(58,(w-150)/n);for(let i=0;i<n;i++){chip(rp[br.length?Math.round(i*5/br.length):5],'',wd);if(i<n-1){g.textAlign='center';g.fillText(shortFmt(S.metric,br[i]),x+wd,y+25);g.textAlign='left'}x+=wd}x+=22;chip(V('land'),'',24,1);g.fillText(isResp(S.metric)?t.few:t.nodata,x+31,y+10)}
+  put(`${t.src}: Groundsource, GDELT, cahyadsn/wilayah`+(live?'. '+glCredit():''),18,y+44,'400 11.5px',V('mute'));put('flood.faizkrisnadi.com',18,y+61,'600 11.5px',V('mute'));
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));if(!blob)throw Error('png');save(blob,fileName(S.scope==='ID'?'indonesia':S.scope,'png'));
 }
 const glCredit=()=>new DOMParser().parseFromString(DB.manifest.basemap_modes[GL.mode].attribution_html,'text/html').body.textContent.trim();

@@ -13,6 +13,8 @@ application changes.
 
 ### Added
 
+- The map now opens on a street map with place names that can be dragged and zoomed, with a zoom slider, hover cards, tap cards on phones, and regencies that appear on zooming in. The drawn map takes over if the street map cannot load.
+- Dark mode on every page. It follows the device, and the button in the header switches it.
 - New link preview picture, as a PNG so messaging and social apps can show it.
 - Timelines now reach back to 2000 when the chosen period starts before the years they usually show.
 - Full-screen map with the headline, key figures, legend and a draggable month timeline on top of it.
