@@ -19,10 +19,10 @@ async function atlasImage(svg,w,h){
   try{return await loadImage(u)}finally{URL.revokeObjectURL(u)}
 }
 async function saveMap(){
-  const el=$('#map'),svg=$(':scope>svg',el),w=svg.clientWidth,h=svg.clientHeight,k=2,top=74,low=86,live=GL.mode!=='atlas'&&GL.map&&GL.styled,t=T();
-  const img=live?GL.map.getCanvas():await atlasImage(svg,w*k,h*k);
+  const el=$('#map'),svg=$(':scope>svg',el),w=svg.clientWidth,full=svg.clientHeight,h=full-(innerWidth>860?$('.dock').offsetHeight:0),k=2,top=74,low=86,live=GL.mode!=='atlas'&&GL.map&&GL.styled,t=T();
+  const img=live?GL.map.getCanvas():await atlasImage(svg,w*k,full*k);
   const cv=Object.assign(document.createElement('canvas'),{width:w*k,height:(h+top+low)*k}),g=cv.getContext('2d'),F='"Plus Jakarta Sans",sans-serif';
-  g.scale(k,k);g.fillStyle='#0b2a4a';g.fillRect(0,0,w,h+top+low);g.fillStyle='#0e3357';g.fillRect(0,top,w,h);g.drawImage(img,0,top,w,h);
+  g.scale(k,k);g.fillStyle='#0b2a4a';g.fillRect(0,0,w,h+top+low);g.fillStyle='#0e3357';g.fillRect(0,top,w,h);g.drawImage(img,0,0,img.width,img.height*h/full,0,top,w,h);
   const put=(s,x,y,f,c='#fff')=>{g.font=f+' '+F;g.fillStyle=c;g.fillText(s,x,y,w-x-16)};
   const what=S.metric==='season'?t.seasonLens:t.m[S.metric];
   put(`${name(S.scope)}: ${what.toLowerCase()}`,18,33,'700 20px');put(S.metric==='season'?t.seasonKey:span(S.from,S.to),18,56,'500 13px','#b9cadb');

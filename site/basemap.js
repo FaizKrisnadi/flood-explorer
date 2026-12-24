@@ -20,7 +20,7 @@ function glPaint(){
     m.addLayer({id:'fx',type:'fill',source:'fx',paint:{'fill-color':['get','fill'],'fill-opacity':['interpolate',['linear'],['zoom'],5,['*',['get','on'],far],10,['*',['get','on'],near]]}});
     m.addLayer({id:'fx-line',type:'line',source:'fx',paint:{'line-color':GL.mode==='map'?'#14202e':'#ffffff','line-width':['case',['==',['get','sel'],1],3,.7],'line-opacity':['case',['==',['get','sel'],1],1,.6]}});
   }
-  if(GL.key!==o.key){GL.key=o.key;const[a,b,c,d]=o.scope==='ID'?[95,-6.1,141.1,11.1]:boxOf(o.fs);m.fitBounds([[a,-d],[c,-b]],{padding:28,duration:calm()?0:500})}
+  if(GL.key!==o.key){GL.key=o.key;const[a,b,c,d]=o.scope==='ID'?[95,-6.1,141.1,11.1]:boxOf(o.fs);m.fitBounds([[a,-d],[c,-b]],{padding:o.pad?{left:o.pad.l+8,right:o.pad.r+8,top:o.pad.t+8,bottom:o.pad.b+8}:28,duration:calm()?0:500})}
 }
 /* Draws the same classes as the atlas map. Returns false when the background is off. */
 async function drawLive(el,o){
@@ -32,7 +32,7 @@ async function drawLive(el,o){
   if(!GL.el){GL.el=document.createElement('div');GL.el.className='gl'}
   if(GL.el.parentNode!==el)el.append(GL.el);
   if(!GL.map){
-    const m=GL.map=new maplibregl.Map({container:GL.el,style:glStyle(GL.mode),center:[118,-2.4],zoom:3.8,attributionControl:{compact:false},canvasContextAttributes:{preserveDrawingBuffer:true},dragRotate:false,cooperativeGestures:matchMedia('(pointer:coarse)').matches});
+    const m=GL.map=new maplibregl.Map({container:GL.el,style:glStyle(GL.mode),center:[118,-2.4],zoom:3.8,attributionControl:{compact:false},canvasContextAttributes:{preserveDrawingBuffer:true},dragRotate:false,cooperativeGestures:true});
     GL.shown=GL.mode;m.touchZoomRotate.disableRotation();
     m.on('style.load',()=>{GL.styled=true;clearTimeout(GL.wait);glPaint()});
     m.on('click','fx',e=>setScope(e.features[0].properties.code));
