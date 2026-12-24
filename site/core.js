@@ -6,8 +6,8 @@ const safeUrl=u=>/^https?:\/\//i.test(u)?esc(u):'#';
 const NM=324,FLOOD0=3,FLOOD1=312,FLOODX=313,NEWS0=181; // month index 0 = Jan 2000; 312 = Jan 2026; 313 is a partial month
 const FAMS=[[0],[1,2],[4,5,6,7],[3],[8,9]],FCOL=['#cf3a3f','#008c84','#7452c4','#bd8000','#b03a86'],MIN_CODED=20;
 const FLOODM=['ev','days','area','cov'],isFlood=m=>FLOODM.includes(m),isResp=m=>/^r\d$/.test(m);
-const VER='20261224'; // change with every release so browsers fetch the new files
-const S={view:'dash',lang:'id',scope:'ID',lv:'province',metric:'ev',from:301,to:312,cmp:['31','32','33.21','11'],story:null,rankAll:false,news:{q:'',n:30},table:{lv:'province',q:'',sort:'ev',dir:-1,page:0,prov:'32'}};
+const VER='20261225'; // change with every release so browsers fetch the new files
+const S={view:'dash',lang:'id',scope:'ID',lv:'province',metric:'ev',base:'map',from:301,to:312,cmp:['31','32','33.21','11'],story:null,rankAll:false,news:{q:'',n:30},table:{lv:'province',q:'',sort:'ev',dir:-1,page:0,prov:'32'}};
 const T=()=>TEXT[S.lang];
 const DB={manifest:null,core:null,geoP:null,geoR:null,geoD:{},dist:{},news:{},latest:null,stories:null,dnames:null};
 const EN={11:'Aceh',12:'North Sumatra',13:'West Sumatra',14:'Riau',15:'Jambi',16:'South Sumatra',17:'Bengkulu',18:'Lampung',19:'Bangka Belitung Islands',21:'Riau Islands',31:'Jakarta',32:'West Java',33:'Central Java',34:'Yogyakarta',35:'East Java',36:'Banten',51:'Bali',52:'West Nusa Tenggara',53:'East Nusa Tenggara',61:'West Kalimantan',62:'Central Kalimantan',63:'South Kalimantan',64:'East Kalimantan',65:'North Kalimantan',71:'North Sulawesi',72:'Central Sulawesi',73:'South Sulawesi',74:'Southeast Sulawesi',75:'Gorontalo',76:'West Sulawesi',81:'Maluku',82:'North Maluku',91:'Papua',92:'West Papua',93:'South Papua',94:'Central Papua',95:'Highland Papua',96:'Southwest Papua'};
@@ -134,8 +134,9 @@ function reports(c,f,t,o={}){
   const r=level(c)==='district'?parent(c):c,a=mIso(f),b=mIso(t)+'-32',q=(o.q||'').toLowerCase();
   return src.filter(x=>(r==='ID'||x[0]===r||(level(r)==='province'&&x[0].startsWith(r)))&&x[1]>=a&&x[1]<=b&&(o.fam==null||famOf(x[5])===o.fam)&&(!q||(x[2]+' '+x[3]+' '+x[6]).toLowerCase().includes(q)));
 }
-/* Address: #view-code-from-to-metric, letters, digits and hyphens only. */
-const toHash=()=>S.view==='stories'&&S.story?`stories-${S.story}`:`${S.view}-${S.scope==='ID'?'id':S.scope.replace(/\./g,'')}-${mIso(S.from).replace('-','')}-${mIso(S.to).replace('-','')}-${S.metric}${S.scope==='ID'&&S.lv!=='province'?'-'+S.lv[0]:''}`;
+/* Address: #view-code-from-to-metric, then letters for a map level or background other than the usual. */
+const BASES={imagery:'i',hybrid:'h',atlas:'a'};
+const toHash=()=>S.view==='stories'&&S.story?`stories-${S.story}`:`${S.view}-${S.scope==='ID'?'id':S.scope.replace(/\./g,'')}-${mIso(S.from).replace('-','')}-${mIso(S.to).replace('-','')}-${S.metric}${S.scope==='ID'&&S.lv!=='province'?'-'+S.lv[0]:''}${BASES[S.base]?'-'+BASES[S.base]:''}`;
 /* Indonesian is the default, so only English is written into the address. */
 const toUrl=()=>(S.lang==='en'?'?lang=en':location.pathname)+'#'+toHash();
 function readHash(){
@@ -147,7 +148,7 @@ function readHash(){
   const a=isoM((p[2]||'').replace(/^(\d{4})(\d{2})$/,'$1-$2')),b=isoM((p[3]||'').replace(/^(\d{4})(\d{2})$/,'$1-$2'));
   if(a!=null&&b!=null&&a>=0&&b<NM&&a<=b){S.from=a;S.to=b}
   if(p[4]&&Object.hasOwn(TEXT.en.m,p[4]))S.metric=p[4];
-  S.lv={r:'regency',d:'district'}[p[5]]||'province';
+  const more=p.slice(5);S.lv=more.includes('r')?'regency':more.includes('d')?'district':'province';S.base=Object.keys(BASES).find(k=>more.includes(BASES[k]))||'map';
   return true;
 }
 

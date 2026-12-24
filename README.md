@@ -62,7 +62,7 @@ The explorer opens on a national map and works down to provinces, regencies and 
 
 | Page | What it does |
 | --- | --- |
-| Map and data | Switches between floods, usual flood season, news coverage and reported response. Dragging across the timeline sets the period. The map can sit on an atlas, street or satellite background and be saved as an image. |
+| Map and data | Switches between floods, usual flood season, news coverage and reported response. Dragging across the timeline sets the period. The map can sit on a street, satellite or drawn background and be saved as an image. |
 | Stories | Five guided stories whose maps and charts change as the reader scrolls. |
 | Analysis | A briefing for any place, calculated from the data by fixed rules. |
 | News reports | Reports by place, period and response, each linked to the original article. |
