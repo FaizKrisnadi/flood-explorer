@@ -13,6 +13,10 @@ application changes.
 
 ### Added
 
+- New interface: map with season, news and response views, five guided stories, rule-based analysis, news archive, comparison, data table and methods, in Indonesian and English.
+- Map image download, and CSV download for any ranking or table.
+- `scripts/build_atlas_assets.py` packs the release into compact page files, and CI fails when they fall out of step.
+- `scripts/serve_site.py` previews the site with the production security headers.
 - OSS maintainer scaffolding for contribution, security, conduct, citation, and release validation.
 - Deterministic repo checks for hygiene, README links, and committed public site payload integrity.
 - Public site data validator now recomputes `summary_all_time` from month shards and fails on disagreement, and flags month shards holding records that the manifest month list omits.
@@ -21,6 +25,8 @@ application changes.
 
 ### Changed
 
+- Links shared from the earlier map still open the same place, period and measure.
+- MapLibre loads only when a street or satellite background is chosen. Chart.js and the YouTube embed are gone; video reports link to the original.
 - README repositioned around reproducible flood-data infrastructure and a static public explorer.
 
 ### Fixed

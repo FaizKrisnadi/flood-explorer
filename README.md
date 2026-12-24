@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/readme-preview.png" alt="Indonesia Flood Explorer — choropleth of recorded flood events across every province" width="100%" />
+  <img src="docs/readme-preview.png" alt="A guided story in Indonesia Flood Explorer, with provinces coloured by their usual flood season" width="100%" />
 </p>
 
 <h1 align="center">Indonesia Flood Explorer</h1>
@@ -58,27 +58,20 @@ The numbers behind the map:
 
 ## What the Map Shows
 
-The explorer is a single map workspace: search for any province, regency, or district; switch level and metric from the toolbar; and drill into a region for its monthly trend and evidence reports.
+The explorer opens on a national map and works down to provinces, regencies and districts. Every view shares one place and one period, and the address holds both, so any view can be shared as a link. The interface is in Indonesian and English.
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>Every geography, one query</strong><br />
-      The choropleth recolors as you move between province, regency/city, and district levels — no page reloads, no app server. The browser reads committed GeoJSON and JSON payloads straight from <code>site/data/latest/</code>.
-    </td>
-    <td width="50%" valign="top">
-      <strong>Drill-down with evidence</strong><br />
-      Selecting a region opens its record: headline metric, monthly trend chart, and the qualitative reports behind it — each with a date and a source link that has passed the release gate.
-    </td>
-  </tr>
-</table>
+| Page | What it does |
+| --- | --- |
+| Map and data | Switches between floods, usual flood season, news coverage and reported response. Dragging across the timeline sets the period. The map can sit on an atlas, street or satellite background and be saved as an image. |
+| Stories | Five guided stories whose maps and charts change as the reader scrolls. |
+| Analysis | A briefing for any place, calculated from the data by fixed rules. |
+| News reports | Reports by place, period and response, each linked to the original article. |
+| Compare | Up to four places over the same period. |
+| Data table | Every published figure for the period, sortable, with CSV download. |
+| Methods | Definitions, coding rules and limits. |
 
 <p align="center">
-  <img src="docs/readme-preview-panel.png" alt="Jakarta Pusat drill-down showing 4,182 recorded events, a monthly trend chart, and a sourced qualitative report" width="100%" />
-</p>
-
-<p align="center">
-  <em>Drill-down on Kota Administrasi Jakarta Pusat: 4,182 recorded events since 2000, with the January 2026 commuter-disruption report and its cited source.</em>
+  <img src="docs/readme-preview-panel.png" alt="Aceh page showing 8,358 recorded flood events from February 2025 to January 2026, a map of its regencies and a monthly timeline" width="100%" />
 </p>
 
 ## Why Geometry, Not Names
@@ -101,7 +94,8 @@ Public-interest data earns trust by showing its work, so the release pipeline pr
 
 | Path | Purpose |
 | --- | --- |
-| `site/` | Static frontend, translations, and committed runtime payload |
+| `site/` | Static frontend and committed runtime payload. `text.js` holds both languages, `core.js` the arithmetic, `viz.js` the drawing, `app.js` the pages. |
+| `site/data/latest/atlas/` | Compact files the pages read, built from the release by `scripts/build_atlas_assets.py` |
 | `site/data/latest/` | Browser-consumed public release assets committed with the repo |
 | `scripts/` | ETL, packaging, validation, and build helpers |
 | `tests/` | Python test coverage for pipeline and repo validation helpers |
@@ -121,7 +115,7 @@ python3.13 -m venv .venv
 Preview the explorer locally — no build step needed:
 
 ```bash
-python3 -m http.server 4173 --directory site
+python3 scripts/serve_site.py 4173
 ```
 
 Then open `http://127.0.0.1:4173/`.
@@ -160,7 +154,13 @@ If the Groundsource parquet is missing, the script writes a manifest with `missi
 ./.venv/bin/python scripts/build_public_site_data.py
 ```
 
-That packaging step refreshes `build_manifest.json`, the boundary GeoJSON layers, search index, coverage report, methodology, per-level metrics, and the qualitative payloads described below.
+6. Pack the compact files the pages read. Add `--boundaries` when the boundary GeoJSON changed (needs Node.js).
+
+```bash
+./.venv/bin/python scripts/build_atlas_assets.py --boundaries
+```
+
+The packaging in step 5 refreshes `build_manifest.json`, the boundary GeoJSON layers, search index, coverage report, methodology, per-level metrics, and the qualitative payloads described below.
 
 ## Public Data Contract
 

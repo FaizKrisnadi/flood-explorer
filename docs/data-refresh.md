@@ -32,7 +32,7 @@ python3 scripts/audit_report_sources.py --output work/report-source-audit.json
 
 The audit reads root qualitative events and all dedicated regency event bundles. It rejects missing or malformed URLs, placeholder domains, generic publisher homepages and generic `/news` or `/berita` section links. Supporting records are checked recursively; an invalid supporting source withholds the parent from display. Raw records remain available for correction and review.
 
-`site/report-integrity.js` applies the same eligibility policy in the browser. Load it before `app.js` and use `FloodReportIntegrity.filterRecords(records)` on both global and lazy-loaded regency arrays. A helper failure must not accidentally publish unscreened records.
+`site/report-integrity.js` applies the same eligibility policy in the browser. `scripts/build_atlas_assets.py` leaves ineligible records out of the packed files, and `site/core.js` screens every link again when it loads them. If the helper is missing, no report is shown.
 
 Passing URL screening means a record has a plausible direct source link. It does **not** establish that the article exists, describes the claimed event, supports the summary, or has been editorially reviewed. Those checks need original-source reading. Media URLs are outside this audit's scope. Review-state files may describe the earlier curation inventory, so the interface must derive visible report availability from the screened records and avoid promising a featured report that was withheld.
 
@@ -56,7 +56,11 @@ python3 scripts/check_repo_hygiene.py
 python3 scripts/validate_public_site_data.py
 python3 scripts/validate_readme_links.py README.md
 python3 scripts/audit_report_sources.py
+python3 scripts/build_atlas_assets.py --check
+node --test tests/*.mjs
 ```
+
+The page's month limits, some story sentences and the Methods text state fixed numbers. `tests/test_atlas_core.mjs` fails when a new release changes the month limits or the story figures it covers. Reread the Methods text by hand. Change `VER` in `site/core.js` and the `?v=` values in `site/index.html` with every release.
 
 Compare old and new month coverage, event totals at each geography level, boundary/search alignment, missing assets, report eligibility and methodology metadata. Check a location with reports, one whose reports were withheld, and one with no reviewed reports in desktop and mobile browsers. Preserve the distinction between missing evidence and no flooding.
 

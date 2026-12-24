@@ -37,6 +37,9 @@ jobs:
       - name: Validate public site data
         run: python scripts/validate_public_site_data.py
 
+      - name: Check that the explorer's data matches the release
+        run: python scripts/build_atlas_assets.py --check
+
       - name: Audit qualitative report sources
         run: python scripts/audit_report_sources.py
 
@@ -45,9 +48,5 @@ jobs:
 
       - name: Run JS unit tests and syntax check
         run: |
-          node --test tests/test_explorer_utils.mjs tests/test_report_integrity.mjs
-          node --check site/app.js
-          node --check site/report-integrity.js
-          node --check site/explorer-utils.mjs
-
-      
+          node --test tests/test_atlas_core.mjs tests/test_explorer_utils.mjs tests/test_report_integrity.mjs
+          for file in site/*.js site/*.mjs; do node --check "$file"; done

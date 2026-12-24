@@ -14,7 +14,7 @@ python3.13 -m venv .venv
 For frontend preview:
 
 ```bash
-python3 -m http.server 4173 --directory site
+python3 scripts/serve_site.py 4173
 ```
 
 ## Run the checks before opening a PR
@@ -24,6 +24,8 @@ pytest -q
 python3 scripts/check_repo_hygiene.py
 python3 scripts/validate_public_site_data.py
 python3 scripts/validate_readme_links.py README.md
+python3 scripts/build_atlas_assets.py --check
+node --test tests/*.mjs
 ```
 
 ## Change ETL and frontend safely
@@ -40,7 +42,7 @@ python3 scripts/validate_readme_links.py README.md
 
 - Keep the runtime manifest-driven. New browser reads should resolve through `build_manifest.json` instead of hard-coded asset paths.
 - Update screenshots in the PR when the map, filters, or drill-down behavior changes.
-- Keep bilingual copy aligned across `site/translations/id.json` and `site/translations/en.json`.
+- Keep bilingual copy aligned across the `en` and `id` halves of `site/text.js`.
 
 ## PR expectations
 
